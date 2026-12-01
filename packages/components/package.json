@@ -1,0 +1,31 @@
+{
+  "name": "@generic-cli/components",
+  "version": "1.0.0",
+  "description": "Public TUI Design System and Ink wrappers with 3-tier Design Tokens",
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "ink": "^8.0.0"
+  },
+  "peerDependencies": {
+    "@generic-cli/api": "^1.0.0",
+    "react": ">=19.0.0"
+  },
+  "devDependencies": {
+    "@generic-cli/api": "workspace:^",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^7.0.0"
+  }
+}
