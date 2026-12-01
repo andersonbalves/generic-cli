@@ -1,0 +1,25 @@
+{
+  "name": "@community/plugin-hello",
+  "version": "0.5.0",
+  "description": "Simulated external community plugin using deprecated apiVersion 1 to demonstrate Polyrepo & adapter governance",
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@generic-cli/api": "^1.0.0"
+  },
+  "devDependencies": {
+    "@generic-cli/api": "workspace:^",
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.0"
+  }
+}

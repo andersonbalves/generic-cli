@@ -1,0 +1,16 @@
+export type SemanticColorToken =
+  | 'fg.primary'
+  | 'fg.secondary'
+  | 'fg.muted'
+  | 'fg.inverse'
+  | 'bg.canvas'
+  | 'bg.surface'
+  | 'bg.elevated'
+  | 'border.subtle'
+  | 'border.focus'
+  | 'border.strong'
+  | 'accent.brand'
+  | 'accent.info'
+  | 'status.success'
+  | 'status.warning'
+  | 'status.danger';

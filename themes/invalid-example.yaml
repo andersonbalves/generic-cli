@@ -1,0 +1,6 @@
+# Intentionally invalid theme file to verify resilient fallback in Core ThemeService
+name: broken-theme
+mode: dark
+palette:
+  base: "not-a-hex-color"
+  text: 12345

@@ -1,0 +1,34 @@
+{
+  "name": "@generic-cli/cli",
+  "version": "1.0.0",
+  "description": "Modular CLI Host combining CommanderJS (headless) and Ink (TUI)",
+  "type": "module",
+  "bin": {
+    "generic-cli": "./dist/bin.js"
+  },
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@generic-cli/api": "workspace:^",
+    "@generic-cli/components": "workspace:^",
+    "@generic-cli/core": "workspace:^",
+    "@generic-cli/plugin-manager": "workspace:^",
+    "@generic-cli/plugin-skills": "workspace:^",
+    "commander": "^14.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^7.0.0"
+  }
+}

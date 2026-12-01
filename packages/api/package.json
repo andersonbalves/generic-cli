@@ -1,0 +1,30 @@
+{
+  "name": "@generic-cli/api",
+  "version": "1.0.0",
+  "description": "Public contracts, functional Result primitives, and testing helpers for Generic CLI plugins",
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.0.0",
+    "neverthrow": "^8.2.0",
+    "ts-pattern": "^5.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.0"
+  }
+}
