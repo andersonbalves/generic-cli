@@ -51,9 +51,13 @@ export async function runCli(
     streams.stderr(`[WARN] ${configWarning}\n`);
   }
 
-  for (const officialManifest of [skillsPluginManifest, pluginManagerManifest]) {
-    if (runtime.configStore.isPluginEnabled(officialManifest.id)) {
-      runtime.registry.register(officialManifest);
+  // Always register built-in platform module (`@generic-cli/plugin-manager`)
+  runtime.registry.register(pluginManagerManifest);
+
+  // Register optional whitelisted plugins if enabled in ~/.generic-cli/config.yaml
+  for (const optionalManifest of [skillsPluginManifest]) {
+    if (runtime.configStore.isPluginEnabled(optionalManifest.id)) {
+      runtime.registry.register(optionalManifest);
     }
   }
 

@@ -83,7 +83,7 @@ export class PluginRegistry {
       });
       return err(
         CliError.validation('UNSUPPORTED_API_VERSION', compatibility.reason, {
-          hint: `Execute "generic-cli install plugin ${envelope.id}" para atualizar o plugin.`,
+          hint: `Execute "generic-cli install cli-plugin ${envelope.id}" para atualizar o plugin.`,
         }),
       );
     }

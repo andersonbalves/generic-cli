@@ -23,12 +23,6 @@ export const DEFAULT_OFFICIAL_PLUGINS: readonly InstalledPluginConfigEntry[] = [
     enabled: true,
     installedAt: '2026-01-01T00:00:00.000Z',
   },
-  {
-    packageName: '@generic-cli/plugin-manager',
-    trustTier: 'official',
-    enabled: true,
-    installedAt: '2026-01-01T00:00:00.000Z',
-  },
 ];
 
 export const InstalledPluginEntrySchema = z.object({

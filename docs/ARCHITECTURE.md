@@ -1,16 +1,17 @@
-# Arquitetura da CLI Modular (POC)
+# Arquitetura da CLI Modular (InnerSource POC)
 
-Documento de definição arquitetural para uma CLI modularizada voltada ao modelo **InnerSource**, combinando **CommanderJS** (execução *headless* e `--help` unificado) e **Ink** (interface TUI consistente com Design Tokens), sobre uma base funcional segura em **Node.js 26 LTS** e **TypeScript 7 (`tsgo`)**.
+Documento consolidado de arquitetura para a **Generic CLI** voltada ao modelo **InnerSource / Polyrepo**, combinando **CommanderJS** (execução *headless* e `--help` unificado) e **Ink 8 / React 19** (interface TUI consistente com Design Tokens e mapa global de teclas), sobre uma base funcional segura em **Node.js 26 LTS** e **TypeScript 7 (`tsc` nativo em Go)**.
 
 ---
 
 ## 1. Objetivos e Princípios Arquiteturais
 
-1. **Desacoplamento Bidirecional (InnerSource):** Times externos desenvolvem plugins sem alterar o código *core* da CLI, enquanto o time mantenedor atualiza dependências críticas (`commander`, `ink`, etc.) para mitigar CVEs sem gerar *breaking changes* nos plugins.
-2. **Lazy Loading Estrito (Economia de Memória e Cold Start):** Nenhum código de negócio de plugin ou motor gráfico (`react`/`ink`) é carregado na inicialização. Apenas manifestos leves são lidos no boot; módulos reais só entram em memória via `import()` dinâmico quando efetivamente acionados — essencial para suportar plugins *long-running* (ex.: agentes interativos).
-3. **Erros como Valores (Zero `throw` por Contrato):** Toda comunicação entre plugins e plataforma usa tipos funcionais (`Result` / `ResultAsync`) e erros estruturados (`CliError`), permitindo telemetria automática, códigos de saída padronizados e tratamento uniforme.
-4. **Experiência Progressiva (TUI ↔ Headless) e `--help` Unificado:** A mesma árvore de comandos atende tanto automações CI/CD (*headless*, `--json`) quanto uso humano interativo (TUI), com `-h / --help` global instantâneo englobando todos os plugins instalados.
-5. **Consistência Visual por Design Tokens:** Plugins não utilizam cores arbitrárias nem importam `ink` diretamente; consomem componentes padronizados com suporte a temas (*Light*, *Dark* e customizações via YAML).
+1. **Desacoplamento Bidirecional e Polyrepo-Ready:** Times desenvolvem plugins em repositórios próprios sem alterar o código *core* da CLI, enquanto o time mantenedor atualiza dependências críticas (`commander`, `ink`, `zod`) para mitigar CVEs sem gerar *breaking changes* nos plugins.
+2. **Organização por Domínio e Responsabilidade Única:** Cada pacote separa suas responsabilidades em subdiretórios semânticos (`contracts/`, `commands/`, `tui/`, `outbox/`, `keymap/`, etc.), mantendo estritamente **1 componente, contrato ou serviço por arquivo**.
+3. **Lazy Loading Estrito em 2 Estágios:** Nenhum código pesado de plugin ou motor gráfico (`react`/`ink`) é carregado no boot. Apenas manifestos estáticos leves são lidos na partida; módulos executáveis entram na memória via `import()` dinâmico apenas quando acionados.
+4. **Erros como Valores (Zero `throw` por Contrato):** Toda comunicação entre plugins e plataforma usa tipos funcionais (`Result` / `ResultAsync` / `safeTry`) e erros estruturados (`CliError`), apoiados por uma rede de segurança no Host (`try/catch` global e `<PluginErrorBoundary>`).
+5. **Experiência Progressiva (TUI ↔ Headless) e Padrão Global de Teclas:** A mesma árvore de comandos atende automações CI/CD (`--json`, `--no-tui`) e terminais humanos (TUI), com comportamento padronizado para teclas reservadas (`Esc` em 2 níveis, `Space`, `Enter`) e atalhos customizados de plugins exibidos automaticamente no rodapé.
+6. **Despacho Híbrido de Serviços (Fila Background + Worker vs Imediato):** Logs e telemetria comuns são enfileirados em O(1) e processados fora da thread principal via `node:worker_threads` + JSONL Outbox, enquanto eventos críticos de auditoria/falha aguardam confirmação imediata.
 
 ---
 
@@ -18,304 +19,341 @@ Documento de definição arquitetural para uma CLI modularizada voltada ao model
 
 | Camada / Ferramenta | Escolha | Motivação |
 | :--- | :--- | :--- |
-| **Runtime** | **Node.js 26 LTS** | Compatibilidade total com `npm install`, `npx` e esteiras CI/CD corporativas homologadas. |
-| **Linguagem / Build** | **TypeScript 7 (`tsgo`)** | Compilador nativo em Go com altíssima performance de checagem de tipos e build em monorepos. |
-| **Gerenciamento de Pacotes** | **NPM / PNPM Workspaces** *(Polyrepo-ready)* | Na POC usamos *workspaces* locais, mas cada pacote é isolado (`exports` + `peerDependencies`) pronto para viver em repositório dedicado. |
-| **Base Funcional** | **`neverthrow` + `ts-pattern`** *(encapsulados em `@generic-cli/api`)* | Ambos possuem **zero dependências transitivas** (superfície mínima de CVE) e resolvem as limitações nativas do JS/TS com `ResultAsync`, `safeTry` (`yield*` estilo `?` do Rust) e *Pattern Matching* exaustivo. |
-| **Validação de Runtime** | **`zod` v4 + `Standard Schema` (`~standard`)** | Zod v4 (zero dependências) valida `theme.yaml`, manifestos externos e inputs de plugins; `@generic-cli/api` aceita a interface universal `StandardSchemaV1` para evitar conflitos de versão do Zod entre repositórios distintos. |
-| **Motor Headless / CLI** | **`commander`** *(isolado em `@generic-cli/cli`)* | Parsing robusto de subcomandos aninhados, flags e geração automática de `--help` unificado. |
-| **Motor TUI** | **`ink` + `react`** *(isolados em `@generic-cli/components` e host)* | Construção declarativa de interfaces de terminal ricas e reativas. |
-| **Configuração / Temas** | **YAML + Zod v4 (`@generic-cli/core`)** | Leitura segura de temas customizados do usuário com *fallback* resiliente. |
+| **Runtime** | **Node.js 26 LTS** | Compatibilidade universal com `npm install`, `npx`, `node:worker_threads` e esteiras CI/CD corporativas. |
+| **Linguagem / Build** | **TypeScript 7 (`tsc` em Go)** | Compilador nativo em Go com altíssima performance de checagem de tipos e geração de `.d.ts` independentes. |
+| **Gerenciamento de Pacotes** | **PNPM / NPM Workspaces** *(Polyrepo-ready)* | Isolamento estrito via `exports` e `peerDependencies`, permitindo extrair qualquer pacote para repositório próprio sem refatoração. |
+| **Base Funcional** | **`neverthrow` + `ts-pattern`** *(encapsulados em `@generic-cli/api`)* | Zero dependências transitivas; entregam `ResultAsync`, `safeTry` (`yield*` estilo `?` do Rust) e *Pattern Matching* exaustivo. |
+| **Validação de Runtime** | **`zod` v4 + `Standard Schema` (`~standard`)** | Zod v4 (zero dependências) valida configurações, temas YAML e inputs; `@generic-cli/api` aceita `StandardSchemaV1` para evitar conflitos de versão entre repositórios distintos. |
+| **Motor Headless / CLI** | **`commander`** *(isolado em `@generic-cli/cli`)* | Montagem dinâmica de subcomandos mesclados e geração instantânea de `--help` unificado. |
+| **Motor TUI** | **`ink` 8 + `react` 19** *(isolados em `@generic-cli/components` e host)* | Renderização reativa no terminal com Design Tokens, `KeymapProvider` e testes determinísticos via `renderToString`. |
 
 ---
 
-## 3. Estrutura de Camadas e Módulos
+## 3. Estrutura de Camadas, Pacotes e Domínios Internos
 
-### 3.1. Camada Pública (SDK do Autor de Plugin)
-Pacotes públicos com **contrato estável** e controle rigoroso de semântica de versão:
+### 3.1. Camada Pública (SDK Estável para Autores de Plugins)
+Projetada para viver em repositórios públicos, **100% cega a `core` e `cli`**:
 
-- **`@generic-cli/api`**:
-  - **O que contém:** Interfaces de manifesto (`PluginManifest`), definição declarativa de comandos (`CommandDefinition`), contrato de serviços injetados (`PluginContext`: auth, logger, telemetria, config), tipos de erro (`CliError`), tokens semânticos de tema (`SemanticColorToken`), integração com **`StandardSchemaV1`** (`parseSchema` retornando `Result<T, CliError>`) e reexportação curada dos primitivos funcionais (`Result`, `ResultAsync`, `ok`, `err`, `safeTry`, `match`).
-  - **Restrição:** **Zero dependência** de `commander`, `ink` ou `react` (e nenhuma referência a `core` ou `cli`, permitindo repositório público totalmente autônomo). Permite criar plugins 100% *headless* ultra-leves.
-  - **Subpath `@generic-cli/api/testing`:** Fábrica de contexto mockado (`createTestContext()`) para que times em repositórios dedicados testem seus plugins sem precisar do código-fonte de `core` ou `cli`.
-- **`@generic-cli/components`**:
-  - **O que contém:** Wrappers visuais sobre o `ink` (`Stack`, `Row`, `Panel`, `Text`, `Table`, `Select`, `TextInput`, `Spinner`, `Badge`, `StatusAlert`), além do `<ThemeProvider>`, hook `useTheme()` e `<PluginErrorBoundary>`.
-  - **Restrição:** Plugins com TUI importam **exclusivamente** deste pacote (nunca de `ink` direto) e declaram `react` apenas como `peerDependency` provida pelo host `@generic-cli/cli`, evitando múltiplas instâncias de React e blindando atualizações de segurança do `ink`.
+- **`@generic-cli/api`** (`packages/api`):
+  - `src/contracts/`: `PluginManifest`, `CommandDefinition`, `PluginContext`, `AuthPort`, `LoggerPort`, `TelemetryPort`, `ConfigPort`.
+  - `src/errors/`: `CliError` imutável e tabela `ERROR_EXIT_CODES` (incluindo `CANCELLED: 130`).
+  - `src/fp/`: Fachada funcional (`Result`, `ResultAsync`, `safeTry`, `match`) e `parseSchema` sobre `StandardSchemaV1`.
+  - `src/keyboard/`: Tipagem `ReservedPlatformKey` vs `PluginShortcutKey` (bloqueando colisão de teclas em tempo de compilação).
+  - `src/theme/`: Contratos de `ThemePalette` e `SemanticColorToken`.
+  - `src/testing/` (`@generic-cli/api/testing`): Harness público `createTestContext()` para testes unitários de plugins sem depender de `core` ou `cli`.
+- **`@generic-cli/components`** (`packages/components`):
+  - `src/theme/`: Paletas nativas (`dark`, `light`, `dracula`, `catppuccin`, `tokyo-night`), `ThemeProvider` e `useTheme`.
+  - `src/keymap/`: `KeymapProvider` (roteador global de teclado e `Esc` em 2 níveis), `useCancelableAction` e `usePluginShortcuts`.
+  - `src/layout/`: `Stack`, `Row`, `Panel`, `Divider`, `KeyHintBar` (rodapé dinâmico) e `FarewellBanner`.
+  - `src/data-display/`: `Text`, `Badge`, `StatusAlert`, `Spinner`, `DataTable` e `TreeView`.
+  - `src/inputs/`: `SelectList`, `MultiSelectList` e `TextInput`.
+  - `src/boundary/` e `src/runtime/`: `PluginErrorBoundary`, `mountTui` e `renderTuiToString`.
 
-### 3.2. Camada Plataforma / Host (Interna)
-Pacotes privados responsáveis pela execução e governança:
+### 3.2. Camada Plataforma / Host (Interna — `packages/`)
+- **`@generic-cli/core`** (`packages/core` — zero dependência de `ink` ou `commander`):
+  - `src/config/`: `CliConfigStore` gerenciando `~/.generic-cli/config.yaml` (seção global `cli:` + preservação das chaves raiz por nome de plugin).
+  - `src/themes/`: Descoberta automática de temas do usuário em `~/.generic-cli/themes/*.yaml` com fallback seguro para `dark`.
+  - `src/outbox/`, `src/telemetry/`, `src/logging/`: `OutboxDispatcher` híbrido + sanitização de segredos em `node:worker_threads`.
+  - `src/plugins/` e `src/runtime/`: `PluginRegistry`, matriz de `apiVersion` (`v2` ativa, `v1` depreciada via `v1ToV2Adapter`), loader externo (`CLI_DEV_PLUGINS`) e `CoreRuntime` com *Host Safety Net*.
+- **`@generic-cli/plugin-manager`** (`packages/plugin-manager` — módulo padrão embutido da plataforma):
+  - Opera exclusivamente sobre o substantivo **`cli-plugin`** (`init cli-plugin`, `install cli-plugin`, `list cli-plugin`), deixando o termo `plugin` livre para plugins de domínio de negócio (como plugins de agentes de IA).
+  - **Marketplace Oficial (`install cli-plugin`, `list cli-plugin`):** Vitrine dedicada a `cli-plugins` oficiais opcionais (`@generic-cli/*`), separada da entrada de módulos NPM não-oficiais (via `<packageName> --trust` ou atalho `[n]` na TUI).
+  - **Gerador de Scaffold (`init cli-plugin`):** Comando interativo (Wizard TUI em 6 etapas) e *headless* que inspeciona em tempo de execução o `CURRENT_API_VERSION` e os `package.json` instalados da plataforma para gerar novos repositórios de plugins sempre aderentes ao contrato vigente.
+- **`@generic-cli/cli`** (`packages/cli`):
+  - `src/commander/`: Construtor da árvore Commander sobre manifestos leves, formatador *headless* e `farewell-printer.ts`.
+  - `src/commands/config/`: Grupo nativo `config` (`show`, `get`, `set`, `plugin-enable`, `plugin-disable`, `reset`).
+  - `src/tui/`: `tui-launcher.tsx` (carregado apenas sob demanda) e views isoladas em `src/tui/views/` (`RootShellView`, `GroupSelectorView`, `ConfigManagerView`, `CommandHostContainer`).
 
-- **`@generic-cli/core`**:
-  - **O que contém:** Implementação concreta do `PluginContext` (`AuthService`, `Logger`, `TelemetryService`), leitor/validador de temas YAML (`ThemeService`), e o **`PluginRegistry`** (descoberta de manifestos, validação de `apiVersion` e janela de depreciação, verificação de *whitelist* de plugins oficiais vs comunitários e orquestração de *lazy loading*).
-  - **Restrição:** Independente de `commander` e `ink` (facilmente testável de ponta a ponta).
-- **`@generic-cli/cli`**:
-  - **O que contém:** Ponto de entrada executável (`bin`), tradutor da árvore de manifestos para instâncias do `commander` (garantindo `--help` unificado), detector de ambiente (`isTTY`, CI, flags globais `--json`, `--no-tui`, `--theme`), **Menu TUI Raiz** (quando executado sem parâmetros) e seletores TUI intermediários (ex.: `cli install`).
-
-### 3.3. Camada de Plugins
-- **Plugins Oficiais (Whitelisted):** Mantidos ou homologados pela organização (ex.: `@generic-cli/plugin-skills`, `@generic-cli/plugin-manager`). Podem ser distribuídos junto à CLI padrão, porém continuam sendo carregados via **Lazy Loading**.
-- **Plugins Não-Oficiais / Comunitários:** Instalados sob demanda pelo usuário em diretório isolado (`~/.config/<cli>/plugins/`), identificados com `trustTier: "community"` para segregação de telemetria e confirmação explícita de confiança.
+### 3.3. Camada de Plugins de Domínio (`plugins/` e Externos)
+- **`@generic-cli/plugin-skills`** (`plugins/skills`): Plugin oficial de domínio gerenciando skills de agentes de IA (`install skill` com `<MultiSelectList>` e cancelamento `Esc`, `list skill` com `<TreeView>` expansível via `Space`).
+- **`@community/plugin-hello`** (`examples/community-hello`): Exemplo externo usando `apiVersion: 1` para comprovar a governança de depreciação e carregamento dinâmico.
 
 ---
 
 ## 4. Diagramas da Arquitetura
 
-### 4.1. Diagrama de Pacotes e Fronteiras de Dependência
+### 4.1. Visão Executiva de Alto Nível — As 4 Fronteiras (Público Não-Técnico)
+
+> **Por que este formato?** Diagramas de *Blocos Compostos (`flowchart TB` estilizado por zonas)* são mais claros para apresentações executivas do que grafos técnicos de dependência: eles mostram visualmente **quem é dono do quê** e **onde fica a "tomada padrão" (`api`)** que permite a vários times entregarem funcionalidades sem fila de espera no time central.
+
+```mermaid
+flowchart TB
+  subgraph CoreZone["1. CORE — Plataforma Central (Time Mantenedor)"]
+    direction LR
+    cliMod["cli\nPorta de entrada do usuário\n(Terminal Visual e Linha de Comando)"]
+    coreMod["core\nSegurança, Configurações,\nTemas e Telemetria"]
+    pmMod["plugin-manager\nMarketplace Oficial e\nGerador de Novos Plugins"]
+  end
+
+  subgraph ApiZone["2. API — Ponte Pública e Guia de Estilo (Contrato Estável)"]
+    direction LR
+    apiMod["api\nRegras de comunicação\ne contratos padronizados"]
+    compMod["components\nCatálogo visual unificado\n(Tabelas, Menus, Cores e Atalhos)"]
+  end
+
+  subgraph ExtensionsZone["Ecossistema de Funcionalidades (Desacoplado do Core)"]
+    direction LR
+    subgraph OfficialZone["3. OFFICIAL-PLUGINS (Times Internos / Homologados)"]
+      skillMod["skills\nGestão de Skills para Agentes de IA"]
+    end
+
+    subgraph CommunityZone["4. COMMUNITY-PLUGINS (Terceiros / Experimentais via NPM)"]
+      commMod["community-hello\nExtensão externa instalada\nsob confirmação do usuário"]
+    end
+  end
+
+  CoreZone ==>|"Fornece e garante estabilidade"| ApiZone
+  OfficialZone ==>|"Conecta-se apenas à ponte pública\n(sem alterar o Core)"| ApiZone
+  CommunityZone -.->|"Conecta-se com isolamento\ne controle de permissão"| ApiZone
+
+  classDef coreStyle fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+  classDef apiStyle fill:#0f3d3e,stroke:#2dd4bf,stroke-width:2px,color:#f0fdfa
+  classDef officialStyle fill:#1e3a2f,stroke:#4ade80,stroke-width:2px,color:#f0fdf4
+  classDef communityStyle fill:#3b2f1e,stroke:#facc15,stroke-width:2px,color:#fefce8
+
+  class cliMod,coreMod,pmMod coreStyle
+  class apiMod,compMod apiStyle
+  class skillMod officialStyle
+  class commMod communityStyle
+```
+
+---
+
+### 4.2. Grafo Técnico de Dependências entre Pacotes NPM
 
 ```mermaid
 flowchart LR
-  subgraph Host["Camada Plataforma (Host Interno)"]
-    cli["@generic-cli/cli\n(Commander + TUI Host + Bin)"]
-    core["@generic-cli/core\n(Auth, Telemetry, Theme YAML, Registry)"]
+  subgraph Host["Fronteira core (packages/)"]
+    cli["@generic-cli/cli\n(Commander + TUI Views + Farewell)"]
+    core["@generic-cli/core\n(Config YAML, Themes, Outbox Worker, Registry)"]
+    pm["@generic-cli/plugin-manager\n(init/install/list cli-plugin)"]
   end
 
-  subgraph Public["Camada Pública (SDK Estável)"]
-    api["@generic-cli/api\n(Contratos, Result, CliError, Manifest)"]
-    components["@generic-cli/components\n(Design System Ink + ThemeProvider)"]
+  subgraph Public["Fronteira api (packages/)"]
+    api["@generic-cli/api\n(Contratos, Result, StandardSchemaV1, KeyTypes)"]
+    components["@generic-cli/components\n(Design System Ink + KeymapProvider)"]
   end
 
-  subgraph Plugins["Camada de Plugins (Lazy Loaded)"]
-    subgraph Official["Plugins Oficiais (Whitelist)"]
-      skills["@generic-cli/plugin-skills\n(Headless + TUI)"]
-      pm["@generic-cli/plugin-manager\n(Headless + TUI)"]
-      spec["@generic-cli/plugin-spec\n(Apenas Headless)"]
-    end
-    subgraph Community["Plugins Externos (~/.config/cli/plugins)"]
-      foo["@foo/plugin-bar\n(Trust: Community)"]
-    end
+  subgraph Official["Fronteira official-plugins (plugins/)"]
+    skills["@generic-cli/plugin-skills\n(install/list skill)"]
+  end
+
+  subgraph Community["Fronteira community-plugins (examples/ & NPM)"]
+    hello["@community/plugin-hello\n(Trust: Community | apiVersion: 1)"]
   end
 
   cli -->|"usa"| core
-  cli -->|"monta comandos"| api
-  cli -->|"renderiza shell e temas"| components
+  cli -->|"carrega módulo padrão"| pm
+  cli -->|"monta árvore de manifestos"| api
+  cli -.->|"lazy import() TUI"| components
   core -.->|"implementa PluginContext"| api
-  components -->|"usa tokens"| api
+  components -->|"usa tokens e tipos de tecla"| api
+  pm -.->|"implementa e inspeciona versões"| api
+  pm -->|"usa UI e Wizard"| components
 
-  cli -.->|"lazy import() via Registry"| Plugins
+  cli -.->|"lazy import() sob demanda"| skills
+  cli -.->|"lazy import() via registro externo"| hello
 
   skills -.->|"implementa e usa"| api
-  skills -->|"usa UI"| components
-  pm -.->|"implementa e usa"| api
-  pm -->|"usa UI"| components
-  spec -.->|"implementa e usa"| api
-  foo -.->|"implementa e usa"| api
-  foo -->|"usa UI"| components
-```
-
-### 4.2. Diagrama de Classes dos Contratos Principais
-
-```mermaid
-classDiagram
-  direction LR
-
-  namespace PublicSDK {
-    class PluginManifest {
-      <<Interface>>
-      +string id
-      +string version
-      +number apiVersion
-      +CommandNode[] commands
-    }
-    class CommandDefinition~TInput, TOutput~ {
-      <<Interface>>
-      +string path
-      +string summary
-      +ArgSchema args
-      +OptionSchema options
-      +resolveMode(input, env) ExecutionMode
-      +loadHeadless() Promise~HeadlessHandler~
-      +loadTui() Promise~TuiComponent~
-    }
-    class PluginContext {
-      <<Interface>>
-      +AuthPort auth
-      +TelemetryPort telemetry
-      +LoggerPort logger
-      +ConfigPort config
-    }
-    class Result~T, CliError~ {
-      <<Functional ADT>>
-      +map(fn)
-      +andThen(fn)
-      +match(okFn, errFn)
-    }
-  }
-
-  namespace PlatformCore {
-    class CoreRuntime {
-      +loadThemeYaml() Result~Theme, CliError~
-      +createPluginContext(pluginId) PluginContext
-    }
-    class PluginRegistry {
-      +registerManifest(manifest, trustTier) Result~void, CliError~
-      +checkApiVersion(apiVersion) CompatibilityStatus
-      +resolveCommand(path) CommandDefinition
-    }
-  }
-
-  CoreRuntime ..|> PluginContext : implements
-  PluginRegistry --> PluginManifest : validates & indexes
-  PluginManifest *-- CommandDefinition : declares
-  CommandDefinition ..> PluginContext : receives
-  CommandDefinition ..> Result : returns
+  skills -->|"usa UI e atalhos"| components
+  hello -.->|"implementa v1 legado"| api
 ```
 
 ---
 
-## 5. Lazy Loading em 2 Estágios e Roteamento Progressivo (TUI ↔ Headless)
-
-Para suportar dezenas de plugins sem degradar memória nem tempo de resposta do `--help`, todo plugin separa **Metadados Estáticos** de **Código Executável**:
-
-1. **Estágio 1 — Manifesto Puro (`manifest.ts`):** Objeto declarativo sem imports pesados. Declara `id`, `apiVersion` e a lista de comandos (ex.: `"install skill"`, argumentos, opções e textos de ajuda).
-   - No boot, `@generic-cli/cli` lê apenas os manifestos, mescla subcomandos compartilhados (como `install` compartilhado por `skill` e `plugin`) e configura o `commander`.
-   - Comandos como `cli -h`, `cli install -h` ou `cli install skill -h` respondem instantaneamente com documentação unificada de todos os plugins instalados.
-2. **Estágio 2 — Resolução de Modo e `import()` Sob Demanda:** Apenas o nó folha selecionado tem seu módulo carregado em memória.
-
-### Fluxo Prático (Exemplo `install`)
+### 4.3. Fluxo de Decisão: Roteamento Progressivo, Cancelamento `Esc` e Splash de Despedida
 
 ```mermaid
 flowchart TD
-  Start(["Execução do Usuário"]) --> Parse["Commander avalia argv usando Manifestos Leves"]
+  Start(["Execução: generic-cli ..."]) --> Boot["Core carrega ~/.generic-cli/config.yaml\nCommander monta árvore com Manifestos Leves (Estágio 1)"]
 
-  Parse -->|"-h / --help"| Help["Exibe Help Unificado\n(Zero lazy import, encerra 0)"]
-  Parse -->|"Sem argumentos: 'cli'"| CheckRootTTY{"É terminal TTY?"}
-  CheckRootTTY -->|"Sim"| RootTUI["Lazy load @generic-cli/components\nAbre Menu Raiz TUI com Plugins"]
-  CheckRootTTY -->|"Não (CI/Pipe)"| Help
+  Boot -->|"-h / --help / --version"| Help["Exibe Help Unificado\n(Zero lazy import, sem splash, exit 0)"]
+  Boot -->|"Sem argumentos em TTY"| RootTUI["Lazy load TUI Host\nAbre RootShellView + KeymapProvider"]
+  Boot -->|"Grupo compartilhado: 'install' ou 'init'"| GroupTUI["Em TTY: abre GroupSelectorView\nEm CI: exibe Help do grupo"]
+  Boot -->|"Comando folha (ex: 'init cli-plugin' ou 'install skill')"| Mode{"resolveMode(input, env)"}
 
-  Parse -->|"Grupo intermediário: 'cli install'"| CheckGroupTTY{"É terminal TTY?"}
-  CheckGroupTTY -->|"Sim"| GroupTUI["Abre Seletor TUI do grupo 'install'\nOpções mescladas: 'skill' | 'plugin'"]
-  CheckGroupTTY -->|"Não (CI/Pipe)"| Help
+  Mode -->|"TUI (sem arg obrigatório em TTY)"| MountPluginTUI["Lazy import da View do Plugin\nEnvolve em ThemeProvider + KeymapProvider + PluginErrorBoundary"]
+  MountPluginTUI --> EscCheck{"Usuário pressiona Esc"}
+  EscCheck -->|"Ação assíncrona ativa"| CancelOnly["Nível 1: AbortController.abort()\nCancela apenas a operação sem fechar a tela"]
+  EscCheck -->|"Ocioso + histórico > 0"| PopNav["Nível 2: Volta para etapa/tela anterior"]
+  EscCheck -->|"Ocioso na raiz / Concluído"| ExitTUI["Encerra TUI"]
 
-  Parse -->|"Comando parcial: 'cli install skill'"| ModePartial{"resolveMode()\nSem <skill-name>"}
-  ModePartial -->|"TTY interativo"| SkillTUI["Lazy import apenas de skills/tui.tsx\nLista skills disponíveis para seleção"]
-  ModePartial -->|"CI / --no-tui"| ErrArg["Retorna CliError(VALIDATION)\n'Argumento <skill-name> obrigatório'"]
+  Mode -->|"Headless (args informados / CI / --json)"| RunHeadless["Lazy import apenas do Handler Headless\n(React/Ink NÃO entram na RAM)"]
+  RunHeadless --> Outcome{"Result<Output, CliError>"}
 
-  Parse -->|"Comando completo: 'cli install skill my-skill'"| Headless["Lazy import apenas de skills/install.ts\nExecuta Headless (Ink/React NÃO carregam na RAM)"]
-  Headless --> ResultCheck{"Result<Out, CliError>"}
-  ResultCheck -->|"Ok"| OutOk["Imprime saída / --json\nRegistra métrica de sucesso (exit 0)"]
-  ResultCheck -->|"Err"| OutErr["Registra telemetria estruturada\nFormata erro + hint (exit != 0)"]
+  Outcome -->|"Ok (exitCode = 0)"| CheckFarewell{"showFarewell && !json?"}
+  ExitTUI -->|"exitCode = 0"| CheckFarewell
+  CheckFarewell -->|"Sim"| Farewell["Exibe FarewellBanner / Splash de Despedida\nFlush assíncrono do Outbox"]
+  CheckFarewell -->|"Não (--json ou desativado)"| CleanExit["Flush Outbox e encerra (exit 0)"]
+
+  Outcome -->|"Err (exitCode != 0)"| ErrorOut["Exibe apenas CliError + Dica (sem splash)\nRegistra telemetria e encerra com exitCode categorizado"]
 ```
 
 ---
 
-## 6. Contrato Funcional e Rede de Segurança (`@generic-cli/api`)
+### 4.4. Diagramas de Sequência dos Fluxos Principais
 
-### 6.1. Ergonomia com `neverthrow` + `ts-pattern` + `Zod v4` (`Standard Schema`)
-Em vez de exigir encadeamentos aninhados ou validações manuais com `if/typeof`, combinamos `safeTry` (`yield*`) com um helper `parseSchema(schema, raw)` que consome a interface **`StandardSchemaV1`** (suportada nativamente pelo **Zod v4**).
+#### 4.4.1. Boot Instantâneo e Lazy Loading em 2 Estágios (`--help` vs Execução)
 
-> **Por que `StandardSchemaV1` na `api` + `Zod v4` nos pacotes?**
-> Como plugins viverão em repositórios dedicados, um plugin pode usar `zod@4.0` e outro `zod@4.3` (atualizado por CVE). Ao tipar o contrato de `@generic-cli/api` contra `StandardSchemaV1` (`~standard`) em vez da classe nominal interna do Zod, eliminamos conflitos de tipos entre repositórios distintos e convertemos falhas de validação automaticamente em `Result<T, CliError>` (sem `throw`).
-> *(Nota: no Estágio 1 do `manifest`, argumentos/opções de CLI usam descritores leves JSON-serializáveis para manter o `--help` instantâneo sem instanciar schemas pesados no boot).*
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Usuário
+  participant CLI as cli
+  participant Core as core (Registry + Config)
+  participant Skills as official-plugins (skills)
+  participant Comp as components (Ink/React)
 
-```typescript
-import * as z from 'zod';
-import { safeTry, ok, parseSchema, type PluginContext, type ResultAsync, type CliError } from '@generic-cli/api';
+  U->>CLI: Executa comando no terminal
+  CLI->>Core: Lê ~/.generic-cli/config.yaml
+  CLI->>Skills: Lê apenas Manifesto Puro (Estágio 1 - metadados leves)
+  Core-->>CLI: Valida apiVersion e mescla árvore de subcomandos
 
-const InstallInputSchema = z.object({
-  skillName: z.string().regex(/^[a-z0-9-]+$/, 'Use apenas letras minúsculas, números e hifens.'),
-  scope: z.enum(['local', 'global']).default('local'),
-});
-
-export function installSkill(
-  ctx: PluginContext,
-  rawInput: unknown
-): ResultAsync<InstalledSkill, CliError> {
-  return safeTry(async function* () {
-    const input = yield* parseSchema(InstallInputSchema, rawInput); // Valida com Zod v4 -> retorna Err(VALIDATION) se falhar!
-    const session = yield* ctx.auth.requireSession();               // Short-circuit automático se não autenticado!
-
-    const installed = yield* downloadAndExtract(input.skillName, input.scope, session.token);
-    ctx.logger.info('Skill instalada com sucesso', { skill: installed.name });
-
-    return ok(installed);
-  });
-}
+  alt Apenas consulta de ajuda (-h / --help)
+    CLI-->>U: Exibe Help unificado em milissegundos (sem carregar plugins ou React)
+  else Execução Headless (ex: install skill git-commit)
+    CLI->>Skills: await loadHeadless() (Estágio 2 - carrega só o comando alvo)
+    Skills->>Core: Valida sessão (auth) e executa lógica funcional (ResultAsync)
+    Skills-->>CLI: Retorna Ok(InstalledSkill)
+    CLI-->>U: Imprime resultado + Splash de Despedida (React nunca entrou na RAM)
+  else Execução TUI Interativa (ex: install skill sem argumentos)
+    CLI->>Comp: await import(tui-launcher) + ThemeProvider + KeymapProvider
+    CLI->>Skills: await loadTui() (monta InstallSkillView dentro de PluginErrorBoundary)
+    Comp-->>U: Renderiza MultiSelectList estilizado com o tema ativo
+  end
 ```
 
-### 6.2. Estrutura de `CliError` e Telemetria
-Todo erro retornado carrega metadados padronizados:
-- `category`: `'VALIDATION' | 'AUTH' | 'NOT_FOUND' | 'CONFLICT' | 'NETWORK' | 'INTERNAL'` (determina automaticamente o *exit code* do processo).
-- `code`: Código estável legível por máquina (ex.: `SKILL_NOT_FOUND`).
-- `message` e `hint`: Mensagem amigável ao usuário e sugestão acionável de correção.
-- `recoverable`: Indica se a TUI permite tentar novamente sem sair da tela.
+#### 4.4.2. Cancelamento `Esc` em 2 Níveis e Despacho Híbrido (Fila Worker vs Imediato)
 
-### 6.3. Rede de Segurança do Host (Host Safety Net)
-Caso um plugin viole o contrato (ex.: uma dependência interna do plugin lance uma exceção não capturada ou quebre na renderização):
-- **Modo Headless:** O executor do `@generic-cli/cli` captura qualquer rejeição não tratada, converte em `CliError.internal('UNHANDLED_PLUGIN_EXCEPTION')`, envia telemetria marcando o `pluginId` infrator e encerra graciosamente.
-- **Modo TUI:** Toda tela de plugin roda encapsulada em `<PluginErrorBoundary pluginId={manifest.id}>` de `@generic-cli/components`, exibindo um alerta amigável com opção de voltar ao menu principal sem corromper o terminal do usuário.
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Usuário
+  participant Keymap as components (KeymapProvider)
+  participant Plugin as Plugin Ativo (TUI)
+  participant Core as core (Telemetry / Logger)
+  participant Worker as Worker Thread + Outbox JSONL
 
----
+  U->>Plugin: Inicia ação assíncrona (Enter)
+  Plugin->>Keymap: registerCancelableAction(AbortController)
 
-## 7. Design System e Sistema de Temas em 3 Camadas
+  opt Usuário pressiona Esc durante a execução (Nível 1)
+    U->>Keymap: Tecla Esc
+    Keymap->>Plugin: abortController.abort()
+    Plugin-->>U: Interrompe apenas a operação e mantém a tela aberta
+  end
 
-Para assegurar consistência visual absoluta na TUI e facilidade de personalização pelo usuário:
+  alt Evento Comum de Baixa Criticidade (ex: skill instalada)
+    Plugin->>Core: telemetry.track("skill.installed") + logger.info(...)
+    Core-->>Plugin: Push O(1) em memória (< 0.01ms, não trava a TUI)
+    Core-->>Worker: Lote assíncrono (.unref) -> mascara segredos fora da thread principal
+    Worker-->>Worker: Grava em background-queue.jsonl
+  else Evento Crítico de Auditoria/Segurança (ex: install cli-plugin @foo/bar --trust)
+    Plugin->>Core: await telemetry.trackImmediate(...) + logger.critical(...)
+    Core->>Worker: Gravação imediata aguardada em critical-immediate.jsonl
+    Worker-->>Core: Confirmação de escrita
+    Core-->>Plugin: Result Ok
+  end
 
-| Camada | Responsabilidade | Exemplo | Quem acessa |
-| :--- | :--- | :--- | :--- |
-| **1. Paleta Primitiva** | ~12 cores hexadecimais base definidas nos presets nativos (`dark`, `light`, `dracula`, `catppuccin`, `tokyo-night`) ou nos temas do usuário em `~/.generic-cli/themes/*.yaml`. | `base: "#1e1e2e"`, `text: "#cdd6f4"`, `green: "#a6e3a1"`, `red: "#f38ba8"` | Apenas `@generic-cli/core` (descoberta/validação) e `@generic-cli/components` (`ThemeProvider`). |
-| **2. Tokens Semânticos** | Significado visual mapeado sobre a paleta ativa. Tipado estritamente via TypeScript (`SemanticColorToken`). | `'fg.primary'`, `'fg.muted'`, `'bg.surface'`, `'border.focus'`, `'status.success'`, `'status.danger'`, `'accent.brand'` | Autores de plugins (via props tipadas — passar `"#ff0000"` ou `"red"` gera erro de compilação). |
-| **3. Tokens de Componente** | Estilização padrão embutida nos componentes do Design System. | `<Alert variant="warning">`, `<Table>`, `<Badge intent="success">` | Aplicado automaticamente por `@generic-cli/components`. |
-
-> **Resiliência de Configuração e `~/.generic-cli/`:**
-> - **`~/.generic-cli/config.yaml`**: Armazena na chave raiz `cli:` as preferências globais (`theme`, `allowPluginInstall`, `allowCommunityPlugins`, `telemetryEnabled`, `installedPlugins`) gerenciadas via `generic-cli config` (TUI e *headless*). As configurações específicas por plugin usam o **nome do plugin como chave raiz no mesmo `config.yaml`** (ex.: `"@generic-cli/plugin-skills": { ... }`), já preservadas sem perda pelo `CliConfigStore` e expostas via `ctx.config.getPluginSettings()`.
-> - **`~/.generic-cli/themes/*.yaml`**: Descoberto automaticamente pelo `ThemeService`; temas válidos aparecem junto aos built-ins, enquanto arquivos malformados geram warning não bloqueante com *fallback* para `dark`.
-
----
-
-## 8. Governança: Versionamento, Distribuição e Múltiplos Repositórios
-
-### 8.1. Ciclo de Vida e Depreciação de Contrato
-Todo manifesto declara `apiVersion` (ex.: `apiVersion: 1`). O `PluginRegistry` aplica 3 estados:
-1. **`ACTIVE` (ex.: `v2`):** Suporte pleno.
-2. **`DEPRECATED` (ex.: `v1` dentro da janela de *sunset*):** O `core` injeta um *Adapter* de compatibilidade (`v1ToV2Adapter`), emite telemetria silenciosa para rastrear quais times ainda precisam atualizar o plugin e exibe aviso discreto em modo de desenvolvimento (`CLI_ENV=dev`).
-3. **`UNSUPPORTED` (ex.: `v0` após *sunset*):** O plugin é isolado/ignorado no carregamento com mensagem clara orientando a atualização (`cli update plugin <nome>`), sem impedir o funcionamento do restante da CLI.
-
-### 8.2. Modelo de Distribuição (Marketplace Oficial vs Módulos NPM Não-Oficiais)
-- **Marketplace Oficial (`trustTier: 'official'`):** Vitrine curada de plugins oficiais (`@generic-cli/*`), onde alguns já vêm pré-instalados e outros podem ser instalados sob demanda pela TUI (`cli install plugin`) ou linha de comando.
-- **Módulos NPM Não-Oficiais (`trustTier: 'community'`):** Não aparecem na vitrine oficial; o usuário informa diretamente o nome do módulo NPM (`cli install plugin @escopo/pacote --trust` ou tecla `[n]` na TUI), disparando confirmação de confiança e auditoria imediata (`trackImmediate` + `logger.critical`).
-
-### 8.4. Padrão Global de Teclas, Fila em Background e Despedida
-- **Teclas Reservadas e `Esc` em 2 Níveis (`KeymapProvider`):** `Esc` aborta primeiro qualquer ação assíncrona em execução (`useCancelableAction` / `AbortController`) sem sair da tela; se ocioso, retorna na pilha de navegação ou encerra a CLI. `Space` alterna seleção em `MultiSelectList` e expande/recolhe nós em `TreeView`. Plugins registram atalhos não-reservados via `usePluginShortcuts`, exibidos automaticamente no `<KeyHintBar>`.
-- **Serviços Híbridos (Fila + Worker vs Envio Imediato):** Logs e telemetria comuns entram em fila O(1) em memória e são sanitizados fora da thread principal via `node:worker_threads` antes da gravação assíncrona em `~/.generic-cli/outbox/background-queue.jsonl` (timers com `.unref()`). Eventos críticos usam `trackImmediate` / `logger.critical` com gravação imediata aguardada em `critical-immediate.jsonl`.
-- **Splash de Despedida (`FarewellBanner`):** Exibido exclusivamente quando a CLI encerra sem erros (`exitCode === 0`), fora de `--json`/`--help`, controlado por `cli.showFarewell` em `~/.generic-cli/config.yaml`.
-
-### 8.3. Suporte a Repositórios Dedicados (Polyrepo Ready)
-Embora a POC resida em um único diretório, a arquitetura foi desenhada para que cada grupo viva em repositórios independentes (ex.: `api` e `components` em repositórios **públicos**; `core` e `cli` em repositórios **internos/apartados**; e cada plugin em seu **repositório dedicado** por time). Para viabilizar essa separação sem retrabalho, adotaremos desde a POC 4 regras estritas:
-
-1. **Fronteira Pública vs Privada Unidirecional:** `@generic-cli/api` e `@generic-cli/components` **jamais** referenciam `core` ou `cli` (nem em `devDependencies`). Podem ser publicados abertamente no NPM/registry corporativo sem expor detalhes internos de autenticação ou telemetria.
-2. **Proibição de Imports Relativos Entre Pacotes:** Toda comunicação entre módulos usa exclusivamente os nomes de pacotes e o mapa `exports` do `package.json` (compilando `.js` + `.d.ts` independentes). Nenhum `../../packages/...` é permitido.
-3. **Contrato de `peerDependencies` nos Plugins:** Repositórios de plugins declaram `@generic-cli/api` (e `@generic-cli/components` + `react`, quando tiverem TUI) como **`peerDependencies`** (com `devDependencies` apenas para compilação e testes locais). Em runtime, quem provê a instância única de `react` e do `ThemeProvider` é o host `@generic-cli/cli`, impedindo duplicação de contextos React entre repositórios compilados separadamente.
-4. **DX Autônoma para Repositórios de Plugins:**
-   - **Testes sem `core`/`cli`:** Times testam seus plugins no próprio repositório usando `@generic-cli/api/testing` (`createTestContext()`).
-   - **Execução Local (`CLI_DEV_PLUGINS` / `cli link`):** O `PluginRegistry` do `core` aceita carregar plugins locais via caminho de diretório (ex.: `CLI_DEV_PLUGINS=./meu-plugin cli install skill`), permitindo que o desenvolvedor teste seu repositório isolado contra o binário publicado da CLI sem precisar clonar o repositório do `core`.
-
----
-
-## 9. Escopo Enxuto Proposto para a POC
-
-Para validar todas essas fronteiras neste diretório sem complexidade desnecessária de regras de negócio, implementaremos o seguinte *workspace*:
-
-```text
-poc-ink/
-├── package.json                  # Workspace raiz (Node 26 + TS 7 / tsgo)
-├── tsconfig.base.json
-├── themes/
-│   └── catppuccin-example.yaml   # Exemplo de tema customizado via YAML
-├── packages/
-│   ├── api/                      # @generic-cli/api (Result, CliError, Manifest, Contratos)
-│   ├── components/               # @generic-cli/components (ThemeProvider, Layout, Table, Select, Alert, ErrorBoundary)
-│   ├── core/                     # @generic-cli/core (Auth mock, Logger/Telemetry, Theme YAML loader, PluginRegistry)
-│   └── cli/                      # @generic-cli/cli (Commander builder, Help unificado, Root TUI, Roteador TTY/Headless)
-└── plugins/
-    ├── skills/                   # @generic-cli/plugin-skills (comandos: install skill [name], list skill)
-    └── plugins-manager/          # @generic-cli/plugin-manager (comandos: install plugin [name], list plugin)
+  U->>Keymap: Tecla Esc com tela ociosa (Nível 2)
+  Keymap-->>U: Volta para tela anterior (ou encerra com FarewellBanner)
 ```
 
-### Cenários que a POC comprovará ponta a ponta:
-1. **`cli --help` e `cli install --help`**: Exibição unificada dos comandos mesclados de ambos os plugins sem carregar o código de execução nem o Ink.
-2. **`cli` (sem argumentos)**: Abertura do Menu TUI Raiz estilizado com os componentes e temas do `@generic-cli/components`.
-3. **Progressão `install`**:
-   - `cli install` → Seletor TUI mesclado (`skill` vs `plugin`).
-   - `cli install skill` → Tela TUI do plugin `skills` para escolher qual skill instalar na lista mockada.
-   - `cli install skill git-helper` → Execução *headless* direta com saída formatada (e suporte a `--json`), passando pelo `ResultAsync` + telemetria do `core`.
-4. **Tratamento de Erro Funcional e Boundary**: Simulação de erro esperado via `err(CliError.notFound(...))` (ex.: `cli install skill inexistente`) vs erro inesperado para provar o isolamento da falha.
-5. **Troca de Tema (`--theme light | dark | ./themes/catppuccin-example.yaml`)**: Validação em tempo real dos Design Tokens na TUI.
+#### 4.4.3. Ciclo InnerSource: Criação Auto-Alinhada de Plugin (`init cli-plugin`)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Dev as Dev de Outro Time
+  participant CLI as cli
+  participant PM as plugin-manager (Scaffolder)
+  participant SDK as api + components (Instalados)
+  participant FS as Novo Repositório do Plugin
+
+  Dev->>CLI: generic-cli init cli-plugin
+  CLI->>PM: Abre Wizard TUI (6 passos com retorno via Esc) ou lê flags headless
+  PM->>SDK: Introspecção em runtime (CURRENT_API_VERSION + versões reais dos package.json)
+  SDK-->>PM: Retorna apiVersion atual e faixas exatas de peerDependencies
+  PM->>FS: Gera manifest/, commands/, tui/, __tests__/, README.md e AGENTS.md
+  PM-->>Dev: Exibe instruções prontas de build e teste local
+
+  Dev->>FS: pnpm install && pnpm run build && pnpm test (usa @generic-cli/api/testing)
+  Dev->>CLI: CLI_DEV_PLUGINS=./novo-plugin generic-cli <novo-comando>
+  CLI-->>Dev: Carrega e executa o novo plugin sem tocar no repositório do Core
+```
+
+---
+
+## 5. Sistema Centralizado de Teclas e Consistência TUI (`@generic-cli/components`)
+
+### 5.1. Padrão Global de Teclas (`KeymapProvider`)
+1. **Teclas Reservadas pela Plataforma (`ReservedPlatformKey`):**
+   - **`Esc` em 2 Níveis:**
+     - *Nível 1 (Cancelamento de Ação):* Telas registram tarefas assíncronas com `useCancelableAction()`. Se uma operação estiver em curso quando o usuário pressiona `Esc`, o `AbortSignal` é disparado interrompendo apenas a tarefa (o rodapé destaca automaticamente `[Esc] Cancelar (<ação>)`).
+     - *Nível 2 (Navegação / Saída):* Se nenhuma operação estiver rodando, desempilha o histórico registrado via `pushBackHandler` (ex.: voltando um passo no Wizard `init cli-plugin` ou voltando ao Menu Raiz) ou encerra a TUI.
+   - **`Space`:** Seleciona/desmarca itens em `<MultiSelectList>` e expande/recolhe nós em `<TreeView>`.
+   - **`↑ / ↓` e `Enter`:** Navegação vertical e confirmação padrão.
+   - **`t` e `q`:** Alternância ao vivo de tema e saída rápida quando nenhum `<TextInput>` está em foco.
+2. **Atalhos Customizados de Plugins (`usePluginShortcuts`):**
+   - O tipo `PluginShortcutKey = Exclude<AlphanumericChar, ReservedPlatformKey>` impede em tempo de compilação que um plugin tente sobrescrever teclas reservadas.
+   - Atalhos registrados pela tela ativa aparecem automaticamente no rodapé `<KeyHintBar>` já no primeiro frame renderizado.
+
+### 5.2. Design Tokens em 3 Camadas e `~/.generic-cli/themes/*.yaml`
+- **Camada 1 (Paleta Primitiva):** 12 cores hexadecimais definidas nos presets (`dark`, `light`, `dracula`, `catppuccin`, `tokyo-night`) ou em arquivos customizados do usuário em **`~/.generic-cli/themes/*.yaml`**, descobertos automaticamente pelo `CoreRuntime`.
+- **Camada 2 (`SemanticColorToken`):** Tokens semânticos estritos (`'fg.primary'`, `'accent.brand'`, `'status.success'`, `'border.focus'`, etc.) exigidos nas props de `@generic-cli/components`.
+- **Camada 3 (Componentes):** `<Panel>`, `<DataTable>`, `<TreeView>`, `<MultiSelectList>`, `<StatusAlert>` e `<FarewellBanner>` já estilizados por padrão.
+
+---
+
+## 6. Configuração Unificada (`~/.generic-cli/config.yaml`)
+
+O `CliConfigStore` gerencia um único arquivo YAML estruturado para suportar tanto preferências globais da CLI quanto futuras configurações declaradas por cada plugin sem *breaking changes*:
+
+```yaml
+# Preferências globais da CLI (gerenciadas via `generic-cli config` TUI e headless)
+cli:
+  theme: dark
+  allowPluginInstall: true
+  allowCommunityPlugins: true
+  telemetryEnabled: true
+  showFarewell: true
+  installedPlugins:
+    - packageName: "@generic-cli/plugin-skills"
+      trustTier: official
+      enabled: true
+      installedAt: "2026-01-01T00:00:00.000Z"
+    - packageName: "@generic-cli/plugin-manager"
+      trustTier: official
+      enabled: true
+      installedAt: "2026-01-01T00:00:00.000Z"
+
+# Raízes por nome de plugin: preservadas integralmente pelo Core e lidas via ctx.config.getPluginSettings()
+"@generic-cli/plugin-skills":
+  defaultScope: global
+```
+
+---
+
+## 7. Despacho Híbrido de Serviços (Fila Background vs Envio Imediato)
+
+Embora a execução JavaScript no Node.js ocorra em uma thread principal, `LoggerPort` e `TelemetryPort` combinam responsividade máxima na TUI com garantia de entrega em eventos críticos:
+
+1. **Fila em Background (`telemetry.track`, `logger.debug/info/warn/error`):**
+   - Faz apenas `.push()` em memória O(1) (< 0.01ms) sem bloquear renderizações do Ink.
+   - Um lote assíncrono (agendado com timer `.unref()` para nunca travar o encerramento do processo) envia os registros a uma **`Worker Thread` (`node:worker_threads`)** que serializa o lote e mascara segredos/tokens (`[REDACTED_SECRET]`) fora da thread principal, gravando via I/O assíncrono em `~/.generic-cli/outbox/background-queue.jsonl`.
+2. **Envio Crítico Imediato (`telemetry.trackImmediate`, `logger.critical`):**
+   - Ignora o buffer de espera e realiza gravação aguardada (`await`) em `~/.generic-cli/outbox/critical-immediate.jsonl` — utilizado, por exemplo, na auditoria de configuração de módulos NPM não-oficiais com `--trust` e em falhas não tratadas capturadas pelo *Host Safety Net*.
+
+---
+
+## 8. Governança de Plugins e Scaffolder Auto-Alinhado (`init cli-plugin`)
+
+### 8.1. Marketplace Oficial vs Módulos NPM Não-Oficiais
+- **Marketplace Oficial (`trustTier: 'official'`):** Exibe apenas plugins oficiais homologados (`@generic-cli/*`), sinalizando quais já vieram pré-instalados e quais estão disponíveis para instalação imediata.
+- **Módulos NPM Externos (`trustTier: 'community'`):** Configurados informando explicitamente o nome do módulo NPM (`generic-cli install plugin @escopo/pacote --trust` ou atalho `[n]` na TUI), respeitando as travas `cli.allowPluginInstall` e `cli.allowCommunityPlugins`.
+
+### 8.2. Scaffolder Resiliente a Mudanças (`generic-cli init cli-plugin`)
+Para evitar que o gerador de plugins fique defasado conforme a CLI evolui:
+1. **Introspecção em Runtime (`introspectLiveSdkVersions`):** Lê diretamente a constante `CURRENT_API_VERSION` exportada por `@generic-cli/api` e resolve em tempo de execução os arquivos `package.json` reais de `@generic-cli/api`, `@generic-cli/components`, `zod`, `react` e `typescript`, injetando automaticamente as versões compatíveis no novo projeto.
+2. **Modos Interativo e Headless:** Sem argumentos em terminal TTY, abre o Wizard TUI em 6 passos (com suporte a voltar etapas via `Esc`); com argumentos/flags (`--package`, `--command`, `--dir`, `--headless-only`), gera o projeto diretamente para uso em scripts/automação.
+3. **Teste Automatizado Anti-Drift:** A suíte de integração da CLI executa `init cli-plugin`, compila o projeto gerado com o **TypeScript 7 (`tsc`)** e o carrega via `CLI_DEV_PLUGINS` para executar seu comando real — garantindo em CI que qualquer alteração futura no contrato acuse imediatamente eventual desalinhamento no scaffolder.

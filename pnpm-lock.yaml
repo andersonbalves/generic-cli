@@ -59,7 +59,7 @@ importers:
         version: link:../core
       '@generic-cli/plugin-manager':
         specifier: workspace:^
-        version: link:../../plugins/plugin-manager
+        version: link:../plugin-manager
       '@generic-cli/plugin-skills':
         specifier: workspace:^
         version: link:../../plugins/skills
@@ -121,7 +121,7 @@ importers:
         specifier: ^7.0.0
         version: 7.0.2
 
-  plugins/plugin-manager:
+  packages/plugin-manager:
     dependencies:
       zod:
         specifier: ^4.0.0
@@ -129,10 +129,10 @@ importers:
     devDependencies:
       '@generic-cli/api':
         specifier: workspace:^
-        version: link:../../packages/api
+        version: link:../api
       '@generic-cli/components':
         specifier: workspace:^
-        version: link:../../packages/components
+        version: link:../components
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4

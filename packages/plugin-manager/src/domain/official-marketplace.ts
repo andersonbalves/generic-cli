@@ -7,23 +7,24 @@ export interface OfficialMarketplaceEntry {
 }
 
 /**
- * Curated Official Marketplace: lists exclusively whitelisted `@generic-cli/*` plugins.
- * Unofficial plugins are installed directly via their NPM module name (`@scope/pkg`).
+ * Curated Official Marketplace of optional `@generic-cli/*` CLI plugins.
+ * Note: `@generic-cli/plugin-manager` itself is a standard platform package in `packages/`,
+ * so only optional feature/domain CLI plugins appear here.
  */
 export const OFFICIAL_MARKETPLACE: readonly OfficialMarketplaceEntry[] = [
   {
     packageName: '@generic-cli/plugin-skills',
     version: '1.0.0',
-    category: 'Assets & IA',
+    category: 'SkillFlow',
     summary: 'Gerenciamento de skills para agentes de IA (pré-instalado)',
     preinstalled: true,
   },
   {
-    packageName: '@generic-cli/plugin-manager',
+    packageName: '@generic-cli/plugin-agent-assets',
     version: '1.0.0',
-    category: 'Core Marketplace',
-    summary: 'Marketplace oficial e instalador de módulos NPM da CLI (pré-instalado)',
-    preinstalled: true,
+    category: 'SkillFlow',
+    summary: 'Gerenciamento de plugins e MCPs de agentes de IA (domínio de negócio)',
+    preinstalled: false,
   },
   {
     packageName: '@generic-cli/plugin-spec-driven',

@@ -2,39 +2,37 @@
 title: Modular CLI Architecture (InnerSource POC)
 ---
 flowchart LR
-  subgraph Host["Camada Plataforma (Host Interno)"]
-    cli["@generic-cli/cli\n(Commander + TUI Host + Bin)"]
-    core["@generic-cli/core\n(Auth, Telemetry, Theme YAML, Registry)"]
+  subgraph Host["Camada Plataforma (packages/)"]
+    cli["@generic-cli/cli\n(Commander + TUI Views + Farewell)"]
+    core["@generic-cli/core\n(Config YAML, Themes, Outbox Worker, Registry)"]
+    pm["@generic-cli/plugin-manager\n(init/install/list cli-plugin)"]
   end
 
-  subgraph Public["Camada Publica (SDK Estavel)"]
-    api["@generic-cli/api\n(Contratos, Result, CliError, Manifest)"]
-    components["@generic-cli/components\n(Design System Ink + ThemeProvider)"]
+  subgraph Public["Camada Publica (SDK Estavel - packages/)"]
+    api["@generic-cli/api\n(Contratos, Result, StandardSchemaV1, KeyTypes)"]
+    components["@generic-cli/components\n(Design System Ink + KeymapProvider)"]
   end
 
-  subgraph Plugins["Camada de Plugins (Lazy Loaded)"]
-    subgraph Official["Plugins Oficiais (Whitelist)"]
-      skills["@generic-cli/plugin-skills\n(Headless + TUI)"]
-      pm["@generic-cli/plugin-manager\n(Headless + TUI)"]
-      spec["@generic-cli/plugin-spec\n(Apenas Headless)"]
+  subgraph Plugins["Camada de Plugins de Dominio (plugins/ & NPM)"]
+    subgraph Official["Oficiais (Whitelist @generic-cli/*)"]
+      skills["@generic-cli/plugin-skills\n(install/list skill)"]
     end
-    subgraph Community["Plugins Externos (~/.config/cli/plugins)"]
-      foo["@foo/plugin-bar\n(Trust: Community)"]
+    subgraph Community["Modulos NPM Externos (~/.generic-cli/plugins)"]
+      hello["@community/plugin-hello\n(Trust: Community | apiVersion: 1)"]
     end
   end
 
   cli -->|"usa"| core
-  cli -->|"monta comandos"| api
-  cli -->|"renderiza shell e temas"| components
+  cli -->|"carrega modulo padrao"| pm
+  cli -->|"monta arvore de manifestos"| api
+  cli -.->|"lazy import() TUI"| components
   core -.->|"implementa PluginContext"| api
-  components -->|"usa tokens"| api
+  components -->|"usa tokens e tipos de tecla"| api
+  pm -.->|"implementa e inspeciona versoes"| api
+  pm -->|"usa UI e Wizard"| components
 
-  cli -.->|"lazy import() via Registry"| Plugins
+  cli -.->|"lazy import() sob demanda"| Plugins
 
   skills -.->|"implementa e usa"| api
-  skills -->|"usa UI"| components
-  pm -.->|"implementa e usa"| api
-  pm -->|"usa UI"| components
-  spec -.->|"implementa e usa"| api
-  foo -.->|"implementa e usa"| api
-  foo -->|"usa UI"| components
+  skills -->|"usa UI e atalhos"| components
+  hello -.->|"implementa v1 legado"| api

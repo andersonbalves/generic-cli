@@ -6,8 +6,8 @@ Guia mestre para agentes de IA operando neste workspace (Node.js 26 LTS + TypeSc
 
 Mesmo estando em um único workspace PNPM durante a POC, **cada projeto NPM foi projetado para residir em repositório dedicado**:
 - **Públicos (SDK):** `packages/api` (`@generic-cli/api`) e `packages/components` (`@generic-cli/components`).
-- **Plataforma Interna:** `packages/core` (`@generic-cli/core`) e `packages/cli` (`@generic-cli/cli`).
-- **Plugins Dedicados:** `plugins/skills`, `plugins/plugin-manager` e `examples/community-hello`.
+- **Plataforma Interna / Padrão:** `packages/core` (`@generic-cli/core`), `packages/plugin-manager` (`@generic-cli/plugin-manager`) e `packages/cli` (`@generic-cli/cli`).
+- **Plugins de Domínio Dedicados:** `plugins/skills` (`@generic-cli/plugin-skills`) e `examples/community-hello` (`@community/plugin-hello`).
 
 Antes de alterar qualquer pacote, **leia obrigatoriamente o arquivo `AGENTS.md` local daquele pacote**.
 

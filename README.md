@@ -10,14 +10,14 @@ POC de uma arquitetura de CLI modularizada em **Node.js 26 LTS** + **TypeScript 
 
 ## Projetos NPM do Workspace
 
-| Projeto | Pacote | Escopo | Documentação |
+| Projeto | Pacote | Camada | Documentação |
 | :--- | :--- | :--- | :--- |
 | `packages/api` | `@generic-cli/api` | SDK Público (Contratos, `Result`, `StandardSchemaV1`, Teclas, Testing) | [README](./packages/api/README.md) • [AGENTS](./packages/api/AGENTS.md) |
-| `packages/components` | `@generic-cli/components` | Design System TUI (`KeymapProvider`, `MultiSelect`, `TreeView`, Tokens) | [README](./packages/components/README.md) • [AGENTS](./packages/components/AGENTS.md) |
+| `packages/components` | `@generic-cli/components` | SDK Público TUI (`KeymapProvider`, `MultiSelect`, `TreeView`, Tokens) | [README](./packages/components/README.md) • [AGENTS](./packages/components/AGENTS.md) |
 | `packages/core` | `@generic-cli/core` | Plataforma (`ConfigStore`, Temas YAML, `Outbox` + `Worker`, `PluginRegistry`) | [README](./packages/core/README.md) • [AGENTS](./packages/core/AGENTS.md) |
+| `packages/plugin-manager` | `@generic-cli/plugin-manager` | Módulo Padrão da Plataforma (`init/install/list cli-plugin`, Marketplace & NPM) | [README](./packages/plugin-manager/README.md) • [AGENTS](./packages/plugin-manager/AGENTS.md) |
 | `packages/cli` | `@generic-cli/cli` | Executável Host (Commander + Roteador TUI + Splash de Despedida) | [README](./packages/cli/README.md) • [AGENTS](./packages/cli/AGENTS.md) |
-| `plugins/skills` | `@generic-cli/plugin-skills` | Plugin Oficial (Instalação em lote, `TreeView`, atalhos `[s]`/`[a]`/`[v]`) | [README](./plugins/skills/README.md) • [AGENTS](./plugins/skills/AGENTS.md) |
-| `plugins/plugin-manager` | `@generic-cli/plugin-manager` | Marketplace Oficial + Configuração de Módulos NPM Externos (`[n]`) | [README](./plugins/plugin-manager/README.md) • [AGENTS](./plugins/plugin-manager/AGENTS.md) |
+| `plugins/skills` | `@generic-cli/plugin-skills` | Plugin de Domínio (`install/list skill`, `TreeView`, atalhos `[s]`/`[a]`/`[v]`) | [README](./plugins/skills/README.md) • [AGENTS](./plugins/skills/AGENTS.md) |
 | `examples/community-hello` | `@community/plugin-hello` | Exemplo de Módulo NPM Externo Legado (`apiVersion: 1`) | [README](./examples/community-hello/README.md) • [AGENTS](./examples/community-hello/AGENTS.md) |
 
 ---
@@ -46,7 +46,7 @@ pnpm cli install skill git-commit --json
 pnpm cli install skill inexistente
 ```
 
-### 2. Marketplace Oficial vs Módulo NPM Não-Oficial e Atalhos Padronizados
+### 2. Gerenciamento de Extensões da CLI (`cli-plugin`) vs Plugins de Domínio (`skill`)
 - **`Esc` em 2 níveis:** Cancela operação assíncrona em andamento se houver; caso contrário, volta para a tela anterior ou encerra com o `<FarewellBanner>`.
 - **`Space`:** Marca/desmarca múltiplos itens em `<MultiSelectList>` e expande/recolhe categorias em `<TreeView>`.
 - **Atalhos de Plugin no Footer:** Exibidos dinamicamente (`[s]`, `[a]`, `[v]`, `[n]`).
@@ -61,14 +61,28 @@ pnpm cli install skill
 # TreeView de Skills por categoria (Space expande/recolhe nós, [v] alterna Árvore <-> Tabela)
 pnpm cli list skill --interactive
 
-# Marketplace Oficial na TUI (pressione [n] para configurar um pacote NPM não-oficial!)
-pnpm cli install plugin
+# Marketplace Oficial de cli-plugins na TUI (pressione [n] para configurar um módulo NPM não-oficial!)
+pnpm cli install cli-plugin
 
 # Configurar módulo NPM não-oficial via headless (dispara auditoria imediata em ~/.generic-cli/outbox/critical-immediate.jsonl)
-pnpm cli install plugin @acme/meu-plugin --trust
+pnpm cli install cli-plugin @acme/meu-plugin --trust
 ```
 
-### 3. Configurações (`~/.generic-cli/config.yaml`) e Temas (`~/.generic-cli/themes/*.yaml`)
+### 3. Criar um Novo Plugin (`init cli-plugin` — Wizard TUI ou Headless)
+O gerador inspeciona automaticamente o `CURRENT_API_VERSION` e as versões reais instaladas do SDK, criando toda a estrutura modular (`manifest/`, `commands/`, `tui/`, `__tests__/`, `README.md` e `AGENTS.md`):
+
+```bash
+# Abre o Wizard TUI passo a passo (use Esc para voltar etapas anteriores!)
+pnpm cli init cli-plugin
+
+# Modo Headless completo (TUI + Headless)
+pnpm cli init cli-plugin @meu-time/plugin-deploy --command "deploy app" --dir ./plugins/deploy
+
+# Modo Headless enxuto (zero dependência de React/Ink)
+pnpm cli init cli-plugin @meu-time/plugin-audit --command "audit check" --headless-only --dir ./plugins/audit
+```
+
+### 4. Configurações (`~/.generic-cli/config.yaml`) e Temas (`~/.generic-cli/themes/*.yaml`)
 ```bash
 pnpm cli config
 pnpm cli config show

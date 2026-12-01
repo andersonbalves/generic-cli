@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -79,9 +88,9 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
   it('separates Official Marketplace from NPM community packages and flushes immediate audit telemetry', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-mkt-'));
     try {
-      // Official Marketplace TUI lists official plugins + `[n] Configurar módulo NPM externo` shortcut
+      // Official Marketplace TUI lists official cli-plugins + `[n] Configurar módulo NPM externo` shortcut
       const mktBuf = createBufferStreams();
-      await runCli(['node', 'generic-cli', 'install', 'plugin', '--simulate-tui'], {
+      await runCli(['node', 'generic-cli', 'install', 'cli-plugin', '--simulate-tui'], {
         streams: mktBuf.streams,
         homeDir: tempHome,
       });
@@ -93,7 +102,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       // Installing an unofficial NPM package with `--trust` writes immediately to critical-immediate.jsonl
       const npmBuf = createBufferStreams();
       const npmRes = await runCli(
-        ['node', 'generic-cli', 'install', 'plugin', '@acme/custom-plugin', '--trust'],
+        ['node', 'generic-cli', 'install', 'cli-plugin', '@acme/custom-plugin', '--trust'],
         { streams: npmBuf.streams, isTTY: false, homeDir: tempHome },
       );
       assert.equal(npmRes.exitCode, 0);
@@ -153,6 +162,88 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       assert.match(buf.getStdout(), /@community\/plugin-hello/);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  it('scaffolds a new plugin via `init cli-plugin`, compiles it with TypeScript 7, and executes its Headless + TUI modes', async () => {
+    const tempHome = mkdtempSync(join(tmpdir(), 'cli-scaffold-home-'));
+    const tempScaffoldDir = mkdtempSync(join(tmpdir(), 'cli-generated-plugin-'));
+
+    try {
+      // 1. Render interactive Wizard TUI when invoked without package name
+      const wizardBuf = createBufferStreams();
+      await runCli(['node', 'generic-cli', 'init', 'cli-plugin', '--simulate-tui'], {
+        streams: wizardBuf.streams,
+        homeDir: tempHome,
+      });
+      assert.match(wizardBuf.getStdout(), /Gerador Interativo de CLI Plugin/);
+      assert.match(wizardBuf.getStdout(), /1\. Nome do pacote NPM/);
+
+      // 2. Generate full Headless + TUI plugin via headless CLI
+      const genBuf = createBufferStreams();
+      const genRun = await runCli(
+        [
+          'node',
+          'generic-cli',
+          'init',
+          'cli-plugin',
+          '@acme/plugin-deploy',
+          '--command',
+          'deploy app',
+          '--dir',
+          tempScaffoldDir,
+          '--json',
+        ],
+        { streams: genBuf.streams, isTTY: false, homeDir: tempHome },
+      );
+      assert.equal(genRun.exitCode, 0);
+
+      // 3. Link workspace SDK dependencies and compile the generated plugin with native TypeScript 7 `tsc`
+      symlinkSync(
+        resolve(process.cwd(), 'packages/plugin-manager/node_modules'),
+        join(tempScaffoldDir, 'node_modules'),
+        'dir',
+      );
+      const tscBin = resolve(process.cwd(), 'node_modules/.bin/tsc');
+      execFileSync(tscBin, ['-p', join(tempScaffoldDir, 'tsconfig.json')], {
+        stdio: 'pipe',
+      });
+
+      // 4. Load the newly compiled plugin into the CLI via CLI_DEV_PLUGINS and run both Headless and TUI!
+      const execHeadlessBuf = createBufferStreams();
+      const execHeadless = await runCli(
+        ['node', 'generic-cli', 'deploy', 'app', 'prod-api', '--dry-run', '--json'],
+        {
+          streams: execHeadlessBuf.streams,
+          isTTY: false,
+          homeDir: tempHome,
+          env: { ...process.env, CLI_DEV_PLUGINS: tempScaffoldDir },
+        },
+      );
+      assert.equal(execHeadless.exitCode, 0);
+      const parsedOut = JSON.parse(execHeadlessBuf.getStdout()) as {
+        ok: boolean;
+        data: { target: string; dryRun: boolean };
+      };
+      assert.equal(parsedOut.ok, true);
+      assert.equal(parsedOut.data.target, 'prod-api');
+      assert.equal(parsedOut.data.dryRun, true);
+
+      const execTuiBuf = createBufferStreams();
+      const execTui = await runCli(
+        ['node', 'generic-cli', 'deploy', 'app', '--simulate-tui'],
+        {
+          streams: execTuiBuf.streams,
+          homeDir: tempHome,
+          env: { ...process.env, CLI_DEV_PLUGINS: tempScaffoldDir },
+        },
+      );
+      assert.equal(execTui.exitCode, 0);
+      assert.match(execTuiBuf.getStdout(), /Deploy Plugin/);
+      assert.match(execTuiBuf.getStdout(), /\[d\] Alternar Dry-Run/);
+    } finally {
+      rmSync(tempHome, { recursive: true, force: true });
+      rmSync(tempScaffoldDir, { recursive: true, force: true });
     }
   });
 });
