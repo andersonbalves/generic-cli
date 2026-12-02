@@ -1,10 +1,6 @@
 import { GOVERNED_GROUPS } from '@generic-cli/api';
 import type { LiveSdkVersions } from './introspect-sdk-versions.js';
-import {
-  type ValidatedScaffoldInput,
-  deriveAddonSlug,
-  toPascalCase,
-} from './scaffold-schema.js';
+import { type ValidatedScaffoldInput, deriveAddonSlug, toPascalCase } from './scaffold-schema.js';
 
 export interface GeneratedScaffoldFile {
   readonly relativePath: string;
@@ -18,8 +14,7 @@ export function renderScaffoldFiles(
   const slug = deriveAddonSlug(input.packageName);
   const pascalSlug = toPascalCase(slug);
   const displayName = input.displayName ?? `${pascalSlug} Addon`;
-  const description =
-    input.description ?? `Addon modular ${displayName} para Generic CLI`;
+  const description = input.description ?? `Addon modular ${displayName} para Generic CLI`;
   // Embedded user strings must survive quotes/backslashes/newlines (JSON.stringify
   // produces a valid TS string literal for any input).
   const displayNameLit = JSON.stringify(displayName);
@@ -41,18 +36,10 @@ export function renderScaffoldFiles(
   const peerDependencies: Record<string, string> = {
     '@generic-cli/api': versions.apiPkgVersion,
   };
-  const devDependencies: Record<string, string> = {
-    '@generic-cli/api': versions.apiPkgVersion,
-    '@types/node': versions.typesNodeVersion,
-    typescript: versions.typescriptVersion,
-  };
 
   if (input.includeTui) {
     peerDependencies['@generic-cli/components'] = versions.componentsPkgVersion;
     peerDependencies['react'] = '>=19.0.0';
-    devDependencies['@generic-cli/components'] = versions.componentsPkgVersion;
-    devDependencies['@types/react'] = versions.reactVersion;
-    devDependencies['react'] = versions.reactVersion;
   }
 
   const packageJsonObj = {
@@ -71,15 +58,40 @@ export function renderScaffoldFiles(
       },
     },
     scripts: {
+      prepare: 'lefthook install',
       build: 'tsc -p tsconfig.json',
       typecheck: 'tsc -p tsconfig.json --noEmit',
       test: 'node --test dist/__tests__/*.test.js',
+      'test:coverage':
+        'node --test --experimental-test-coverage --test-coverage-lines=75 --test-coverage-functions=65 dist/__tests__/*.test.js',
+      lint: 'oxlint --config .oxlintrc.json src',
+      format:
+        'prettier --write "src/**/*.{ts,tsx}" "*.json" "*.yaml" "*.mjs" "README.md" "AGENTS.md"',
+      'format:check':
+        'prettier --check "src/**/*.{ts,tsx}" "*.json" "*.yaml" "*.mjs" "README.md" "AGENTS.md"',
     },
     dependencies: {
       zod: versions.zodVersion,
     },
     peerDependencies,
-    devDependencies,
+    devDependencies: {
+      '@commitlint/cli': versions.commitlintCliVersion,
+      '@commitlint/config-conventional': versions.commitlintConfigVersion,
+      '@generic-cli/api': versions.apiPkgVersion,
+      '@types/node': versions.typesNodeVersion,
+      lefthook: versions.lefthookVersion,
+      'lint-staged': versions.lintStagedVersion,
+      oxlint: versions.oxlintVersion,
+      prettier: versions.prettierVersion,
+      typescript: versions.typescriptVersion,
+      ...(input.includeTui
+        ? {
+            '@generic-cli/components': versions.componentsPkgVersion,
+            '@types/react': versions.reactVersion,
+            react: versions.reactVersion,
+          }
+        : {}),
+    },
   };
 
   const tsconfigObj = {
@@ -105,6 +117,106 @@ export function renderScaffoldFiles(
     },
     include: ['src/**/*'],
   };
+
+  // Same boundaries as the host platform enforces for domain addons (AGENTS.md rule 2).
+  const oxlintConfigObj = {
+    rules: {
+      'no-unused-vars': 'warn',
+      eqeqeq: 'warn',
+    },
+    overrides: [
+      {
+        files: ['src/**'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                { name: 'ink', message: 'Use apenas os wrappers de @generic-cli/components.' },
+                {
+                  name: 'commander',
+                  message: 'Addons nunca importam o parser de comandos do host.',
+                },
+                {
+                  name: '@generic-cli/core',
+                  message: 'Addons só falam com @generic-cli/api (+ components para TUI).',
+                },
+                { name: '@generic-cli/cli', message: 'Addons nunca importam o host.' },
+                {
+                  name: '@generic-cli/platform-api',
+                  message: 'Contrato privilegiado é exclusivo de PlatformModules.',
+                },
+                {
+                  name: 'neverthrow',
+                  message:
+                    'Use a fachada Result/ResultAsync de @generic-cli/api (instância única).',
+                },
+                {
+                  name: 'ts-pattern',
+                  message: 'Use a fachada de @generic-cli/api (instância única).',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    ignorePatterns: ['dist/**', 'node_modules/**'],
+  };
+
+  const prettierConfigObj = {
+    printWidth: 100,
+    singleQuote: true,
+    semi: true,
+    trailingComma: 'all',
+  };
+
+  const lintStagedConfigObj = {
+    '*.{ts,tsx}': ['oxlint --config .oxlintrc.json --quiet', 'prettier --write'],
+    '*.{md,yaml,yml,json}': ['prettier --write'],
+  };
+
+  const lefthookYaml = `# Hooks Git do addon — instalados automaticamente no \`pnpm install\` (script prepare).
+# Válvula de escape pontual: git commit --no-verify (nunca em merges para a main).
+pre-commit:
+  commands:
+    lint-staged:
+      run: pnpm exec lint-staged
+    tests:
+      run: pnpm test
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+pre-push:
+  commands:
+    build:
+      run: pnpm run build
+    coverage:
+      run: pnpm test:coverage
+    format:
+      run: pnpm format:check
+`;
+
+  const commitlintConfigMjs = `/**
+ * Conventional commits para este addon.
+ * Tipos válidos: feat fix perf refactor test docs style chore ci build revert.
+ */
+export default {
+  extends: ['@commitlint/config-conventional'],
+  rules: {
+    'header-max-length': [2, 'always', 100],
+    'subject-empty': [2, 'never'],
+    'type-empty': [2, 'never'],
+    'subject-full-stop': [2, 'never', '.'],
+  },
+};
+`;
+
+  const addonPnpmWorkspaceYaml = `# Aprova o postinstall do lefthook (instala os hooks Git) — pnpm >= 11.
+allowBuilds:
+  lefthook: true
+`;
 
   const commandFileContent = `import {
   CliError,
@@ -220,9 +332,7 @@ export const ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest
           : ''
       }
       loadHeadless: () => import('../commands/${cmdSlug}.js'),${
-        input.includeTui
-          ? `\n      loadTui: () => import('../tui/${cmdPascal}View.js'),`
-          : ''
+        input.includeTui ? `\n      loadTui: () => import('../tui/${cmdPascal}View.js'),` : ''
       }
     }),
   ],
@@ -233,9 +343,7 @@ export const ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest
     pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)
   }Manifest } from './manifest/${slug}-manifest.js';
 
-export { ${
-    pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)
-  }Manifest as manifest };
+export { ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest as manifest };
 export default ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest;
 `;
 
@@ -289,6 +397,18 @@ pnpm test
 GENERIC_CLI_DEV_ADDONS=. generic-cli --help
 GENERIC_CLI_DEV_ADDONS=. generic-cli ${fullCmdStr} meu-alvo
 \`\`\`
+
+## Hooks de Git e Qualidade (lefthook)
+
+Instalados automaticamente pelo \`pnpm install\` (script \`prepare\`):
+
+| Hook | Verificações |
+| :--- | :--- |
+| **pre-commit** | \`oxlint\` + \`prettier\` nos arquivos staged (\`lint-staged\`) + suíte de testes |
+| **commit-msg** | \`commitlint\` (conventional commits, cabeçalho ≤ 100 caracteres) |
+| **pre-push** | \`build\` + \`test:coverage\` (thresholds: 75% linhas / 65% funções) + \`format:check\` |
+
+Válvula de escape pontual: \`git commit --no-verify\` — use apenas em emergências.
 `;
 
   const agentsContent = `# AGENTS.md — \`${input.packageName}\`
@@ -307,6 +427,7 @@ Diretrizes arquiteturais para agentes de IA trabalhando neste addon da **Generic
 4. **Uma Responsabilidade por Arquivo:** Separe comandos em \`src/commands/\`${
     input.includeTui ? ', telas em `src/tui/`' : ''
   } e testes isolados em \`src/__tests__/\` usando \`@generic-cli/api/testing\`.
+5. **Hooks de Git (lefthook):** pre-commit (oxlint + Prettier nos staged + testes), commit-msg (commitlint) e pre-push (build + cobertura) já configurados — não desabilite globalmente; \`--no-verify\` só em emergências.
 `;
 
   const files: GeneratedScaffoldFile[] = [
@@ -321,6 +442,30 @@ Diretrizes arquiteturais para agentes de IA trabalhando neste addon da **Generic
     {
       relativePath: '.gitignore',
       content: 'node_modules/\ndist/\n*.tsbuildinfo\n.DS_Store\n',
+    },
+    {
+      relativePath: '.oxlintrc.json',
+      content: `${JSON.stringify(oxlintConfigObj, null, 2)}\n`,
+    },
+    {
+      relativePath: '.prettierrc.json',
+      content: `${JSON.stringify(prettierConfigObj, null, 2)}\n`,
+    },
+    {
+      relativePath: '.lintstagedrc.json',
+      content: `${JSON.stringify(lintStagedConfigObj, null, 2)}\n`,
+    },
+    {
+      relativePath: 'lefthook.yml',
+      content: lefthookYaml,
+    },
+    {
+      relativePath: 'commitlint.config.mjs',
+      content: commitlintConfigMjs,
+    },
+    {
+      relativePath: 'pnpm-workspace.yaml',
+      content: addonPnpmWorkspaceYaml,
     },
     {
       relativePath: 'README.md',

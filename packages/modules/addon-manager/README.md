@@ -34,3 +34,18 @@ src/
 - `generic-cli update addon [packageName] [--registry <url>]`
 - `generic-cli uninstall addon <packageName>`
 - `generic-cli list addon [--json]`
+
+## O que o `init addon` gera
+
+Além do código (manifesto Estágio 1, handler headless, view TUI opcional, testes, README e AGENTS), todo addon gerado já nasce com o conjunto de qualidade da plataforma — com **versões introspectadas das ferramentas instaladas no workspace** no momento da geração:
+
+| Arquivo                 | Papel                                                                                                                     |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `lefthook.yml`          | pre-commit (lint-staged + testes), commit-msg (commitlint), pre-push (build + cobertura)                                  |
+| `.lintstagedrc.json`    | `oxlint` + `prettier --write` apenas nos arquivos staged                                                                  |
+| `.oxlintrc.json`        | Fronteiras de addon de domínio (`no-restricted-imports`: ink, commander, core, cli, platform-api, neverthrow, ts-pattern) |
+| `.prettierrc.json`      | Mesmo estilo do workspace (100 colunas, aspas simples)                                                                    |
+| `commitlint.config.mjs` | Conventional commits, cabeçalho ≤ 100 caracteres                                                                          |
+| `pnpm-workspace.yaml`   | `allowBuilds: lefthook: true` (aprova o postinstall que instala os hooks no pnpm ≥ 11)                                    |
+
+Os scripts `prepare`, `lint`, `format`, `format:check` e `test:coverage` (thresholds 75% linhas / 65% funções) também vêm prontos no `package.json` gerado.

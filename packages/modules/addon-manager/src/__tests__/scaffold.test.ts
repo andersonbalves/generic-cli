@@ -30,9 +30,7 @@ describe('@generic-cli/addon-manager init addon scaffolder', () => {
       });
 
       assert.equal(headlessRes.isOk(), true);
-      const pkgJson = JSON.parse(
-        readFileSync(join(tempRoot, 'audit', 'package.json'), 'utf8'),
-      ) as {
+      const pkgJson = JSON.parse(readFileSync(join(tempRoot, 'audit', 'package.json'), 'utf8')) as {
         peerDependencies: Record<string, string>;
       };
 
@@ -41,6 +39,31 @@ describe('@generic-cli/addon-manager init addon scaffolder', () => {
       assert.equal(pkgJson.peerDependencies['react'], undefined);
       assert.equal(existsSync(join(tempRoot, 'audit', 'AGENTS.md')), true);
       assert.equal(existsSync(join(tempRoot, 'audit', 'README.md')), true);
+
+      // Git hooks & quality tooling are part of every generated addon
+      const typedPkgJson = pkgJson as unknown as {
+        scripts: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      assert.match(typedPkgJson.scripts['prepare'] ?? '', /lefthook install/);
+      assert.ok(typedPkgJson.devDependencies['lefthook']);
+      assert.ok(typedPkgJson.devDependencies['lint-staged']);
+      assert.ok(typedPkgJson.devDependencies['@commitlint/cli']);
+      for (const file of [
+        '.oxlintrc.json',
+        '.prettierrc.json',
+        '.lintstagedrc.json',
+        'lefthook.yml',
+        'commitlint.config.mjs',
+        'pnpm-workspace.yaml',
+      ]) {
+        assert.equal(existsSync(join(tempRoot, 'audit', file)), true, `missing ${file}`);
+      }
+      const oxlintConfig = JSON.parse(
+        readFileSync(join(tempRoot, 'audit', '.oxlintrc.json'), 'utf8'),
+      ) as { overrides: ReadonlyArray<{ rules: Record<string, unknown> }> };
+      assert.match(JSON.stringify(oxlintConfig), /no-restricted-imports/);
+      assert.match(readFileSync(join(tempRoot, 'audit', 'lefthook.yml'), 'utf8'), /pre-commit/);
 
       // Re-running on existing non-empty dir without --force returns CONFLICT
       const conflictRes = initAddon(ctx, {

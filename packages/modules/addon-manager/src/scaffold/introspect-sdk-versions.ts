@@ -12,6 +12,13 @@ export interface LiveSdkVersions {
   readonly reactVersion: string;
   readonly typescriptVersion: string;
   readonly typesNodeVersion: string;
+  /** Git-hook & quality tooling versions, introspected from the host workspace. */
+  readonly oxlintVersion: string;
+  readonly prettierVersion: string;
+  readonly lefthookVersion: string;
+  readonly lintStagedVersion: string;
+  readonly commitlintCliVersion: string;
+  readonly commitlintConfigVersion: string;
 }
 
 function findNearestPackageJson(startFileUrl: string): Record<string, unknown> | null {
@@ -64,12 +71,14 @@ export function introspectLiveSdkVersions(): LiveSdkVersions {
     zodVersion: resolveInstalledVersion('zod', '^4.0.0'),
     reactVersion: resolveInstalledVersion('react', '^19.0.0'),
     typescriptVersion:
-      typeof selfDevDeps['typescript'] === 'string'
-        ? selfDevDeps['typescript']
-        : '^7.0.0',
+      typeof selfDevDeps['typescript'] === 'string' ? selfDevDeps['typescript'] : '^7.0.0',
     typesNodeVersion:
-      typeof selfDevDeps['@types/node'] === 'string'
-        ? selfDevDeps['@types/node']
-        : '^24.0.0',
+      typeof selfDevDeps['@types/node'] === 'string' ? selfDevDeps['@types/node'] : '^24.0.0',
+    oxlintVersion: resolveInstalledVersion('oxlint', '^1.96.0'),
+    prettierVersion: resolveInstalledVersion('prettier', '^3.10.1'),
+    lefthookVersion: resolveInstalledVersion('lefthook', '^2.2.4'),
+    lintStagedVersion: resolveInstalledVersion('lint-staged', '^17.6.3'),
+    commitlintCliVersion: resolveInstalledVersion('@commitlint/cli', '^21.3.0'),
+    commitlintConfigVersion: resolveInstalledVersion('@commitlint/config-conventional', '^21.3.0'),
   };
 }

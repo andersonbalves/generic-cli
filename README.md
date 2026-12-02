@@ -30,10 +30,23 @@ POC de uma arquitetura de CLI modularizada em **Node.js 26 LTS** + **TypeScript 
 ```bash
 pnpm run build        # build em paralelo (ordem topológica do workspace)
 pnpm test             # 55+ testes (incl. ciclo de vida npm real e interação TUI)
+pnpm test:coverage    # suíte completa com cobertura + thresholds (75% linhas / 65% funções)
 pnpm lint             # oxlint com as fronteiras arquiteturais dos AGENTS.md
 pnpm format:check     # Prettier para md/yaml/json
 pnpm format           # aplica formatação Prettier (md/yaml/json)
 ```
+
+## Hooks de Git (lefthook)
+
+Instalados automaticamente pelo `pnpm install` (script `prepare`) em qualquer clone deste repositório:
+
+| Hook           | Verificações                                                                        | Duração |
+| :------------- | :---------------------------------------------------------------------------------- | :------ |
+| **pre-commit** | `oxlint` + `prettier --write` nos arquivos staged (`lint-staged`) + suíte de testes | ~4s     |
+| **commit-msg** | `commitlint` (conventional commits, cabeçalho ≤ 100 caracteres)                     | <1s     |
+| **pre-push**   | `build` + `test:coverage` (thresholds com falha abaixo do mínimo) + `format:check`  | ~6s     |
+
+Válvula de escape pontual: `git commit --no-verify` — apenas em emergências. Addons gerados pelo `init addon` vêm com o mesmo conjunto já configurado.
 
 ## Roteiro de Demonstração
 
