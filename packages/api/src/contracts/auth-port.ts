@@ -12,14 +12,14 @@ export interface AuthSession {
 }
 
 /**
- * Auth broker. When the `auth` capability was not granted to the plugin,
+ * Auth broker. When the `auth` capability was not granted to the addon,
  * every method resolves to `CliError.auth('CAPABILITY_DENIED')`.
  */
 export interface AuthPort {
   getSession(): ResultAsync<AuthSession | null, CliError>;
   requireSession(): ResultAsync<AuthSession, CliError>;
   /**
-   * Runs `fn` with the active session. The plugin receives the session
+   * Runs `fn` with the active session. The addon receives the session
    * identity — never the credential.
    */
   withSession<T>(

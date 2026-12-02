@@ -1,4 +1,4 @@
-import type { PluginShortcutBinding } from '@generic-cli/api';
+import type { AddonShortcutBinding } from '@generic-cli/api';
 import { useApp, useInput } from 'ink';
 import React, {
   createContext,
@@ -16,15 +16,15 @@ export interface ActiveCancelableEntry {
 }
 
 export interface KeymapContextValue {
-  readonly activePluginShortcuts: readonly PluginShortcutBinding[];
-  readonly getEffectiveShortcuts: () => readonly PluginShortcutBinding[];
+  readonly activeAddonShortcuts: readonly AddonShortcutBinding[];
+  readonly getEffectiveShortcuts: () => readonly AddonShortcutBinding[];
   readonly bindShortcutsRenderPass: (
-    shortcuts: readonly PluginShortcutBinding[],
+    shortcuts: readonly AddonShortcutBinding[],
   ) => void;
   readonly activeActionLabel: string | null;
   readonly canNavigateBack: boolean;
   readonly isTextInputFocused: boolean;
-  readonly setPluginShortcuts: (shortcuts: readonly PluginShortcutBinding[]) => void;
+  readonly setAddonShortcuts: (shortcuts: readonly AddonShortcutBinding[]) => void;
   readonly registerCancelableAction: (entry: ActiveCancelableEntry) => () => void;
   readonly pushBackHandler: (handler: () => void) => () => void;
   readonly setTextInputFocused: (focused: boolean) => void;
@@ -32,13 +32,13 @@ export interface KeymapContextValue {
 }
 
 export const KeymapContext = createContext<KeymapContextValue>({
-  activePluginShortcuts: [],
+  activeAddonShortcuts: [],
   getEffectiveShortcuts: () => [],
   bindShortcutsRenderPass: () => {},
   activeActionLabel: null,
   canNavigateBack: false,
   isTextInputFocused: false,
-  setPluginShortcuts: () => {},
+  setAddonShortcuts: () => {},
   registerCancelableAction: () => () => {},
   pushBackHandler: () => () => {},
   setTextInputFocused: () => {},
@@ -54,7 +54,7 @@ export interface KeymapProviderProps {
  * Centralized platform Keymap router implementing:
  * 1. Two-level `Esc`: cancels in-flight async action first; otherwise pops back stack or exits root.
  * 2. Global `t` (cycle theme) and `q` (exit when idle and no text input is focused).
- * 3. Safe plugin custom shortcuts (`PluginShortcutBinding`) automatically exposed to `KeyHintBar`.
+ * 3. Safe addon custom shortcuts (`AddonShortcutBinding`) automatically exposed to `KeyHintBar`.
  */
 export function KeymapProvider({
   onExitComplete,
@@ -63,8 +63,8 @@ export function KeymapProvider({
   const { exit } = useApp();
   const { cycleTheme } = useTheme();
 
-  const [pluginShortcuts, setPluginShortcutsState] = useState<
-    readonly PluginShortcutBinding[]
+  const [addonShortcuts, setAddonShortcutsState] = useState<
+    readonly AddonShortcutBinding[]
   >([]);
   const [activeAction, setActiveAction] = useState<ActiveCancelableEntry | null>(null);
   const [backCount, setBackCount] = useState(0);
@@ -72,7 +72,7 @@ export function KeymapProvider({
 
   const backStackRef = useRef<Array<() => void>>([]);
   const activeActionRef = useRef<ActiveCancelableEntry | null>(null);
-  const shortcutsRef = useRef<readonly PluginShortcutBinding[]>([]);
+  const shortcutsRef = useRef<readonly AddonShortcutBinding[]>([]);
 
   const requestExit = useCallback(
     (code = 0) => {
@@ -82,10 +82,10 @@ export function KeymapProvider({
     [exit, onExitComplete],
   );
 
-  const setPluginShortcuts = useCallback(
-    (shortcuts: readonly PluginShortcutBinding[]) => {
+  const setAddonShortcuts = useCallback(
+    (shortcuts: readonly AddonShortcutBinding[]) => {
       shortcutsRef.current = shortcuts;
-      setPluginShortcutsState(shortcuts);
+      setAddonShortcutsState(shortcuts);
     },
     [],
   );
@@ -149,7 +149,7 @@ export function KeymapProvider({
   });
 
   const bindShortcutsRenderPass = useCallback(
-    (shortcuts: readonly PluginShortcutBinding[]) => {
+    (shortcuts: readonly AddonShortcutBinding[]) => {
       shortcutsRef.current = shortcuts;
     },
     [],
@@ -157,32 +157,32 @@ export function KeymapProvider({
 
   const getEffectiveShortcuts = useCallback(
     () =>
-      pluginShortcuts.length > 0 ? pluginShortcuts : shortcutsRef.current,
-    [pluginShortcuts],
+      addonShortcuts.length > 0 ? addonShortcuts : shortcutsRef.current,
+    [addonShortcuts],
   );
 
   const value = useMemo<KeymapContextValue>(
     () => ({
-      activePluginShortcuts: pluginShortcuts,
+      activeAddonShortcuts: addonShortcuts,
       getEffectiveShortcuts,
       bindShortcutsRenderPass,
       activeActionLabel: activeAction?.label ?? null,
       canNavigateBack: backCount > 0,
       isTextInputFocused,
-      setPluginShortcuts,
+      setAddonShortcuts,
       registerCancelableAction,
       pushBackHandler,
       setTextInputFocused: setTextInputFocusedState,
       requestExit,
     }),
     [
-      pluginShortcuts,
+      addonShortcuts,
       getEffectiveShortcuts,
       bindShortcutsRenderPass,
       activeAction,
       backCount,
       isTextInputFocused,
-      setPluginShortcuts,
+      setAddonShortcuts,
       registerCancelableAction,
       pushBackHandler,
       requestExit,

@@ -1,5 +1,5 @@
 /**
- * Single source of truth for official plugins: whitelist (trust), marketplace
+ * Single source of truth for official addons: whitelist (trust), marketplace
  * showcase and built-in list in one file, owned by the host CLI.
  * When a marketplace API exists it replaces this data; nothing else changes.
  */

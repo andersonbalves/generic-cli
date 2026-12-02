@@ -2,7 +2,7 @@
   "name": "@generic-cli/core",
   "version": "1.0.0",
   "private": true,
-  "description": "Platform core services: auth, telemetry, YAML theme validation, and plugin registry",
+  "description": "Platform core services: auth, telemetry, YAML theme validation, and addon registry",
   "type": "module",
   "files": ["dist"],
   "exports": {

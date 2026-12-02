@@ -7,21 +7,21 @@ import { CURRENT_API_VERSION, type CliError, CliError as CliErrorClass, ok } fro
 import { CliConfigStore, CoreRuntime } from '../index.js';
 import { normalizeCliError } from '../runtime/normalize-error.js';
 import { resolveGrantedPermissions } from '../runtime/capability-policy.js';
-import { computeTrustTier } from '../plugins/trust.js';
-import { parseInstallSpec } from '../plugins/install-spec.js';
-import { validateCommandNamespace } from '../plugins/command-namespace.js';
-import { ensurePluginHome, readPluginHomeDependencies, resolvePluginHomePaths } from '../plugins/plugin-home.js';
+import { computeTrustTier } from '../addons/trust.js';
+import { parseInstallSpec } from '../addons/install-spec.js';
+import { validateCommandNamespace } from '../addons/command-namespace.js';
+import { ensureAddonHome, readAddonHomeDependencies, resolveAddonHomePaths } from '../addons/addon-home.js';
 
-describe('@generic-cli/core plugin foundation', () => {
+describe('@generic-cli/core addon foundation', () => {
   it('parses install specs and rejects git/URL/user-repo sources', () => {
-    const validName = parseInstallSpec('@acme/plugin-x');
+    const validName = parseInstallSpec('@acme/addon-x');
     assert.equal(validName.isOk(), true);
     if (validName.isOk() && validName.value.kind === 'registry') {
-      assert.equal(validName.value.name, '@acme/plugin-x');
+      assert.equal(validName.value.name, '@acme/addon-x');
       assert.equal(validName.value.versionSpec, undefined);
     }
 
-    const validVersion = parseInstallSpec('@acme/plugin-x@1.4.2');
+    const validVersion = parseInstallSpec('@acme/addon-x@1.4.2');
     assert.equal(validVersion.isOk(), true);
     if (validVersion.isOk() && validVersion.value.kind === 'registry') {
       assert.equal(validVersion.value.versionSpec, '1.4.2');
@@ -46,7 +46,7 @@ describe('@generic-cli/core plugin foundation', () => {
 
   it('computes trust from catalog + origin + registry host, never from the id', () => {
     const catalogEntry = {
-      packageName: '@generic-cli/plugin-spec-driven',
+      packageName: '@generic-cli/addon-spec-driven',
       label: 'Spec Driven',
       category: 'Engenharia',
       builtin: false,
@@ -54,7 +54,7 @@ describe('@generic-cli/core plugin foundation', () => {
     };
 
     const official = computeTrustTier({
-      packageName: '@generic-cli/plugin-spec-driven',
+      packageName: '@generic-cli/addon-spec-driven',
       origin: 'registry',
       resolvedUrl: 'https://artifactory.corp/artifactory/api/npm/npm/x/-/x.tgz',
       catalogEntry,
@@ -63,7 +63,7 @@ describe('@generic-cli/core plugin foundation', () => {
     assert.equal(official.trustTier, 'official');
 
     const wrongRegistry = computeTrustTier({
-      packageName: '@generic-cli/plugin-spec-driven',
+      packageName: '@generic-cli/addon-spec-driven',
       origin: 'registry',
       resolvedUrl: 'https://evil.example/x.tgz',
       catalogEntry,
@@ -72,7 +72,7 @@ describe('@generic-cli/core plugin foundation', () => {
     assert.equal(wrongRegistry.trustTier, 'community');
 
     const outOfCatalog = computeTrustTier({
-      packageName: '@generic-cli/plugin-totally-legit',
+      packageName: '@generic-cli/addon-totally-legit',
       origin: 'registry',
       resolvedUrl: 'https://artifactory.corp/x.tgz',
       catalogEntry: null,
@@ -81,7 +81,7 @@ describe('@generic-cli/core plugin foundation', () => {
     assert.equal(outOfCatalog.trustTier, 'community');
 
     const tarballOrigin = computeTrustTier({
-      packageName: '@generic-cli/plugin-spec-driven',
+      packageName: '@generic-cli/addon-spec-driven',
       origin: 'tarball',
       catalogEntry,
       trustedRegistries: [],
@@ -89,7 +89,7 @@ describe('@generic-cli/core plugin foundation', () => {
     assert.equal(tarballOrigin.trustTier, 'community');
 
     const builtin = computeTrustTier({
-      packageName: '@generic-cli/plugin-skills',
+      packageName: '@generic-cli/addon-skills',
       origin: 'local',
       builtin: true,
       catalogEntry: null,
@@ -155,7 +155,7 @@ describe('@generic-cli/core plugin foundation', () => {
       isPlatformModule: false,
     });
     assert.equal(prefixRequired.isErr(), true);
-    if (prefixRequired.isErr()) assert.equal(prefixRequired.error.code, 'PLUGIN_PREFIX_REQUIRED');
+    if (prefixRequired.isErr()) assert.equal(prefixRequired.error.code, 'ADDON_PREFIX_REQUIRED');
 
     const prefixMatch = validateCommandNamespace({
       manifestId: '@acme/deploy',
@@ -188,7 +188,7 @@ describe('@generic-cli/core plugin foundation', () => {
       });
       assert.equal(malformed.isErr(), true);
       if (malformed.isErr()) {
-        assert.equal(malformed.error.code, 'INVALID_PLUGIN_MANIFEST');
+        assert.equal(malformed.error.code, 'INVALID_ADDON_MANIFEST');
       }
 
       const mismatch = runtime.registry.register(
@@ -210,7 +210,7 @@ describe('@generic-cli/core plugin foundation', () => {
         { packageName: '@acme/deploy' },
       );
       assert.equal(mismatch.isErr(), true);
-      if (mismatch.isErr()) assert.equal(mismatch.error.code, 'PLUGIN_ID_MISMATCH');
+      if (mismatch.isErr()) assert.equal(mismatch.error.code, 'ADDON_ID_MISMATCH');
 
       const validManifest = {
         id: '@acme/first',
@@ -251,7 +251,7 @@ describe('@generic-cli/core plugin foundation', () => {
     }
   });
 
-  it('normalizes out-of-contract plugin errors so exit codes are never 0 by accident', () => {
+  it('normalizes out-of-contract addon errors so exit codes are never 0 by accident', () => {
     const fake = { _tag: 'CliError', category: 'WHATEVER', code: 'FAKE', message: 'duck-typed' };
     const normalized = normalizeCliError(fake);
     assert.equal(normalized.category, 'INTERNAL');
@@ -326,13 +326,13 @@ describe('@generic-cli/core plugin foundation', () => {
     }
   });
 
-  it('records, toggles and revokes installed plugin registry entries', () => {
+  it('records, toggles and revokes installed addon registry entries', () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'foundation-registry-entry-'));
     try {
       const store = new CliConfigStore({ homeDir: tempHome });
 
-      const upserted = store.upsertInstalledPlugin({
-        packageName: '@acme/plugin-x',
+      const upserted = store.upsertInstalledAddon({
+        packageName: '@acme/addon-x',
         trustTier: 'community',
         enabled: true,
         installedAt: '2026-12-01T00:00:00.000Z',
@@ -343,33 +343,33 @@ describe('@generic-cli/core plugin foundation', () => {
       });
       assert.equal(upserted.isOk(), true);
 
-      assert.equal(store.getInstalledPluginEntry('@acme/plugin-x')?.version, '1.2.3');
+      assert.equal(store.getInstalledAddonEntry('@acme/addon-x')?.version, '1.2.3');
 
-      const perms = store.setPluginPermissions('@acme/plugin-x', { auth: true, env: ['X'] });
+      const perms = store.setAddonPermissions('@acme/addon-x', { auth: true, env: ['X'] });
       assert.equal(perms.isOk(), true);
-      assert.equal(store.getInstalledPluginEntry('@acme/plugin-x')?.permissions?.auth, true);
+      assert.equal(store.getInstalledAddonEntry('@acme/addon-x')?.permissions?.auth, true);
 
-      assert.equal(store.removeInstalledPlugin('@acme/plugin-x').isOk(), true);
-      assert.equal(store.getInstalledPluginEntry('@acme/plugin-x'), undefined);
-      assert.equal(store.removeInstalledPlugin('@acme/plugin-x').isErr(), true);
+      assert.equal(store.removeInstalledAddon('@acme/addon-x').isOk(), true);
+      assert.equal(store.getInstalledAddonEntry('@acme/addon-x'), undefined);
+      assert.equal(store.removeInstalledAddon('@acme/addon-x').isErr(), true);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
     }
   });
 
-  it('creates the plugin home with a private package.json and reads dependencies', () => {
+  it('creates the addon home with a private package.json and reads dependencies', () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'foundation-home-'));
     try {
-      const paths = resolvePluginHomePaths(tempHome);
-      const ensured = ensurePluginHome(paths);
+      const paths = resolveAddonHomePaths(tempHome);
+      const ensured = ensureAddonHome(paths);
       assert.equal(ensured.isOk(), true);
       assert.equal(existsSync(paths.packageJsonPath), true);
 
-      const ensuredAgain = ensurePluginHome(paths);
+      const ensuredAgain = ensureAddonHome(paths);
       assert.equal(ensuredAgain.isOk(), true);
 
-      mkdirSync(paths.pluginsDir, { recursive: true });
-      const deps = readPluginHomeDependencies(paths);
+      mkdirSync(paths.addonsDir, { recursive: true });
+      const deps = readAddonHomeDependencies(paths);
       assert.equal(deps.isOk(), true);
       if (deps.isOk()) assert.deepEqual(deps.value, []);
     } finally {

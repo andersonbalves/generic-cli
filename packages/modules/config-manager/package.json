@@ -1,7 +1,7 @@
 {
   "name": "@generic-cli/config-manager",
   "version": "1.0.0",
-  "description": "Official platform module for CLI configuration (~/.generic-cli/config.yaml, themes, plugin registry and permissions)",
+  "description": "Official platform module for CLI configuration (~/.generic-cli/config.yaml, themes, addon registry and permissions)",
   "type": "module",
   "files": ["dist"],
   "exports": {

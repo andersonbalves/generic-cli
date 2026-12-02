@@ -3,7 +3,7 @@ import {
   DataTable,
   KeyHintBar,
   Panel,
-  PluginErrorBoundary,
+  AddonErrorBoundary,
   Stack,
   StatusAlert,
   Text,
@@ -74,19 +74,19 @@ export function CommandHostContainer({
   }, [entry, rawInput, runtime, onComplete]);
 
   const ctx =
-    entry.plugin.kind === 'module'
-      ? runtime.createPlatformContext(entry.plugin)
-      : runtime.createPluginContext(entry.plugin);
+    entry.addon.kind === 'module'
+      ? runtime.createPlatformContext(entry.addon)
+      : runtime.createAddonContext(entry.addon);
 
   if (LoadedView) {
     return (
-      <PluginErrorBoundary
-        pluginId={entry.plugin.manifest.id}
-        onError={(pluginId, err) => {
+      <AddonErrorBoundary
+        addonId={entry.addon.manifest.id}
+        onError={(addonId, err) => {
           onComplete(1);
           void runtime.telemetry.recordImmediate(
-            pluginId,
-            entry.plugin.trustTier,
+            addonId,
+            entry.addon.trustTier,
             'tui.unhandled_render_crash',
             { error: err instanceof Error ? err.message : String(err) },
           );
@@ -97,7 +97,7 @@ export function CommandHostContainer({
           rawInput={rawInput}
           onExit={(code = 0) => onComplete(code)}
         />
-      </PluginErrorBoundary>
+      </AddonErrorBoundary>
     );
   }
 
@@ -117,7 +117,7 @@ export function CommandHostContainer({
   if (headlessTable || headlessMsg) {
     return (
       <Stack gap={1} paddingY={1}>
-        <Panel title={`Resultado: ${entry.key}`} subtitle={entry.plugin.manifest.id}>
+        <Panel title={`Resultado: ${entry.key}`} subtitle={entry.addon.manifest.id}>
           {headlessMsg ? <Text color="status.success">{headlessMsg}</Text> : null}
           {headlessTable ? (
             <DataTable columns={headlessTable.columns} rows={headlessTable.rows} />
@@ -131,7 +131,7 @@ export function CommandHostContainer({
   return (
     <Stack paddingY={1}>
       <Text color="fg.muted">
-        Carregando módulo do plugin "{entry.plugin.manifest.id}"...
+        Carregando módulo do addon "{entry.addon.manifest.id}"...
       </Text>
     </Stack>
   );

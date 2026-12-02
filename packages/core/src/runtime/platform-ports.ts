@@ -1,25 +1,25 @@
 import type {
   CatalogEntry,
-  InstalledPluginView,
-  PluginAdminPort,
+  InstalledAddonView,
+  AddonAdminPort,
   SettingsAdminPort,
 } from '@generic-cli/platform-api';
 import type { CliConfigStore } from '../config/cli-config-store.js';
-import type { PluginInstaller } from '../plugins/plugin-installer.js';
+import type { AddonInstaller } from '../addons/addon-installer.js';
 
-export function buildPluginAdminPort(
-  installer: PluginInstaller,
+export function buildAddonAdminPort(
+  installer: AddonInstaller,
   configStore: CliConfigStore,
-): PluginAdminPort {
+): AddonAdminPort {
   return {
     install: (spec, options) => installer.install(spec, options),
     uninstall: (packageName) => installer.uninstall(packageName),
     update: (packageName, options) => installer.update(packageName, options),
-    list: (): readonly InstalledPluginView[] => installer.listInstalled(),
-    setPluginEnabled: (packageName, enabled) =>
-      configStore.toggleInstalledPlugin(packageName, enabled).map(() => undefined),
-    setPluginPermissions: (packageName, permissions) =>
-      configStore.setPluginPermissions(packageName, permissions).map(() => undefined),
+    list: (): readonly InstalledAddonView[] => installer.listInstalled(),
+    setAddonEnabled: (packageName, enabled) =>
+      configStore.toggleInstalledAddon(packageName, enabled).map(() => undefined),
+    setAddonPermissions: (packageName, permissions) =>
+      configStore.setAddonPermissions(packageName, permissions).map(() => undefined),
   };
 }
 
@@ -29,13 +29,13 @@ export function buildSettingsAdminPort(
   return {
     getCliSettings: () => configStore.getCliSettings(),
     setCliSetting: (key, value) => configStore.setCliSetting(key, value),
-    toggleInstalledPlugin: (packageName, enabled) =>
-      configStore.toggleInstalledPlugin(packageName, enabled),
+    toggleInstalledAddon: (packageName, enabled) =>
+      configStore.toggleInstalledAddon(packageName, enabled),
     resetCliSettings: () => configStore.resetCliSettings(),
     listAvailableThemeNames: () => configStore.listAvailableThemeNames(),
     getConfigPath: () => configStore.configPath,
     getThemesDir: () => configStore.themesDir,
-    getAllPluginRootSettings: () => configStore.getAllPluginRootSettings(),
+    getAllAddonRootSettings: () => configStore.getAllAddonRootSettings(),
   };
 }
 

@@ -1,6 +1,6 @@
 import type { CliError } from '../errors/cli-error.js';
 import type { Result, ResultAsync } from '../fp/result.js';
-import type { PluginContext } from './plugin-context.js';
+import type { AddonContext } from './addon-context.js';
 
 export interface ArgDescriptor {
   readonly name: string;
@@ -43,7 +43,7 @@ export interface HeadlessOutput<TData = unknown> {
 }
 
 export type HeadlessHandler<TData = unknown> = (
-  ctx: PluginContext,
+  ctx: AddonContext,
   rawInput: RawCommandInput,
 ) =>
   | ResultAsync<HeadlessOutput<TData>, CliError>
@@ -51,7 +51,7 @@ export type HeadlessHandler<TData = unknown> = (
   | Result<HeadlessOutput<TData>, CliError>;
 
 export interface TuiViewProps {
-  readonly ctx: PluginContext;
+  readonly ctx: AddonContext;
   readonly rawInput: RawCommandInput;
   readonly onExit: (exitCode?: number) => void;
 }

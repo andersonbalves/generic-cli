@@ -17,13 +17,13 @@ type ConfigActionItem =
   | {
       readonly kind: 'toggle_bool';
       readonly key:
-        | 'allowPluginInstall'
-        | 'allowCommunityPlugins'
+        | 'allowAddonInstall'
+        | 'allowCommunityAddons'
         | 'telemetryEnabled'
         | 'showFarewell';
     }
   | {
-      readonly kind: 'toggle_plugin';
+      readonly kind: 'toggle_addon';
       readonly packageName: string;
       readonly currentEnabled: boolean;
     };
@@ -37,7 +37,7 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
   const settings = ctx.platform.settings;
   const cliSettings = settings.getCliSettings();
   const availableThemes = settings.listAvailableThemeNames();
-  const pluginRootCount = Object.keys(settings.getAllPluginRootSettings()).length;
+  const addonRootCount = Object.keys(settings.getAllAddonRootSettings()).length;
 
   const handleAction = (action: ConfigActionItem) => {
     setErrorMessage(null);
@@ -67,12 +67,12 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
       return;
     }
 
-    if (action.kind === 'toggle_plugin') {
+    if (action.kind === 'toggle_addon') {
       const nextEnabled = !action.currentEnabled;
-      const res = settings.toggleInstalledPlugin(action.packageName, nextEnabled);
+      const res = settings.toggleInstalledAddon(action.packageName, nextEnabled);
       if (res.isOk()) {
         setStatusMessage(
-          `Plugin "${action.packageName}" ${nextEnabled ? 'ativado' : 'desativado'} em config.yaml.`,
+          `Addon "${action.packageName}" ${nextEnabled ? 'ativado' : 'desativado'} em config.yaml.`,
         );
         setRevision((r) => r + 1);
       } else {
@@ -92,8 +92,8 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
     },
     ...(
       [
-        ['allowPluginInstall', 'Permitir instalar novos plugins (Marketplace / npm)'],
-        ['allowCommunityPlugins', 'Permitir módulos npm não-oficiais'],
+        ['allowAddonInstall', 'Permitir instalar novos addons (Marketplace / npm)'],
+        ['allowCommunityAddons', 'Permitir módulos npm não-oficiais'],
         ['telemetryEnabled', 'Coleta de telemetria em fila de background e eventos imediatos'],
         ['showFarewell', 'Exibir splash de despedida quando a CLI finalizar sem erros'],
       ] as const
@@ -102,23 +102,23 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
       label: `cli.${key}`,
       badge: cliSettings[key] ? 'TRUE' : 'FALSE',
       badgeVariant: cliSettings[key]
-        ? key === 'allowCommunityPlugins'
+        ? key === 'allowCommunityAddons'
           ? ('warning' as const)
           : ('success' as const)
         : ('neutral' as const),
       description,
       value: { kind: 'toggle_bool', key } as ConfigActionItem,
     })),
-    ...cliSettings.installedPlugins.map((plugin) => ({
-      id: `plugin:${plugin.packageName}`,
-      label: `plugin: ${plugin.packageName}`,
-      badge: plugin.enabled ? `ATIVO (${plugin.trustTier})` : `INATIVO (${plugin.trustTier})`,
-      badgeVariant: plugin.enabled ? ('success' as const) : ('neutral' as const),
-      description: 'Ativar/desativar carregamento deste plugin na CLI',
+    ...cliSettings.installedAddons.map((addon) => ({
+      id: `addon:${addon.packageName}`,
+      label: `addon: ${addon.packageName}`,
+      badge: addon.enabled ? `ATIVO (${addon.trustTier})` : `INATIVO (${addon.trustTier})`,
+      badgeVariant: addon.enabled ? ('success' as const) : ('neutral' as const),
+      description: 'Ativar/desativar carregamento deste addon na CLI',
       value: {
-        kind: 'toggle_plugin',
-        packageName: plugin.packageName,
-        currentEnabled: plugin.enabled,
+        kind: 'toggle_addon',
+        packageName: addon.packageName,
+        currentEnabled: addon.enabled,
       } satisfies ConfigActionItem,
     })),
   ];
@@ -133,9 +133,9 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
         <Row gap={2} wrap="wrap">
           <Text color="fg.secondary">Temas customizados:</Text>
           <Badge variant="info">{settings.getThemesDir()}/*.yaml</Badge>
-          {pluginRootCount > 0 ? (
+          {addonRootCount > 0 ? (
             <Badge variant="brand">
-              {pluginRootCount} raízes de plugins preservadas
+              {addonRootCount} raízes de addons preservadas
             </Badge>
           ) : null}
         </Row>

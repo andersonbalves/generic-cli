@@ -11,14 +11,14 @@ export const configManagerManifest = definePlatformModule({
   version: '1.0.0',
   apiVersion: CURRENT_API_VERSION,
   description:
-    'Módulo padrão da plataforma para gerenciar ~/.generic-cli/config.yaml, temas, registro de plugins e concessão de permissões.',
+    'Módulo padrão da plataforma para gerenciar ~/.generic-cli/config.yaml, temas, registro de addons e concessão de permissões.',
   commands: [
     {
       path: ['config'],
       summary:
         'Gerencia preferências da CLI (~/.generic-cli/config.yaml) e temas customizados',
       description:
-        'Gerencia configurações da CLI em ~/.generic-cli/config.yaml e descobre temas em ~/.generic-cli/themes/*.yaml, preservando raízes YAML por nome de plugin.',
+        'Gerencia configurações da CLI em ~/.generic-cli/config.yaml e descobre temas em ~/.generic-cli/themes/*.yaml, preservando raízes YAML por nome de addon.',
       resolveMode: (_input, env) =>
         env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput ? 'tui' : 'headless',
       loadHeadless: () => import('../commands/config-show.js'),
@@ -35,7 +35,7 @@ export const configManagerManifest = definePlatformModule({
       args: [
         {
           name: 'key',
-          description: 'Chave (theme, allowPluginInstall, allowCommunityPlugins, telemetryEnabled, showFarewell, trustedRegistries, installedPlugins)',
+          description: 'Chave (theme, allowAddonInstall, allowCommunityAddons, telemetryEnabled, showFarewell, trustedRegistries, installedAddons)',
           required: true,
         },
       ],
@@ -45,44 +45,44 @@ export const configManagerManifest = definePlatformModule({
       path: ['config', 'set'],
       summary: 'Atualiza uma preferência da CLI em ~/.generic-cli/config.yaml',
       args: [
-        { name: 'key', description: 'Chave (theme, allowPluginInstall, allowCommunityPlugins, telemetryEnabled, showFarewell)', required: true },
+        { name: 'key', description: 'Chave (theme, allowAddonInstall, allowCommunityAddons, telemetryEnabled, showFarewell)', required: true },
         { name: 'value', description: 'Novo valor (ex: dracula, true, false)', required: true },
       ],
       loadHeadless: () => import('../commands/config-set.js'),
     },
     {
-      path: ['config', 'plugin-enable'],
-      summary: 'Ativa um plugin instalado em ~/.generic-cli/config.yaml',
-      args: [{ name: 'packageName', description: 'Nome do pacote do plugin', required: true }],
-      loadHeadless: () => import('../commands/config-plugin-toggle.js').then((m) => ({ execute: m.executeEnable })),
+      path: ['config', 'addon-enable'],
+      summary: 'Ativa um addon instalado em ~/.generic-cli/config.yaml',
+      args: [{ name: 'packageName', description: 'Nome do pacote do addon', required: true }],
+      loadHeadless: () => import('../commands/config-addon-toggle.js').then((m) => ({ execute: m.executeEnable })),
     },
     {
-      path: ['config', 'plugin-disable'],
-      summary: 'Desativa um plugin instalado sem removê-lo',
-      args: [{ name: 'packageName', description: 'Nome do pacote do plugin', required: true }],
-      loadHeadless: () => import('../commands/config-plugin-toggle.js').then((m) => ({ execute: m.executeDisable })),
+      path: ['config', 'addon-disable'],
+      summary: 'Desativa um addon instalado sem removê-lo',
+      args: [{ name: 'packageName', description: 'Nome do pacote do addon', required: true }],
+      loadHeadless: () => import('../commands/config-addon-toggle.js').then((m) => ({ execute: m.executeDisable })),
     },
     {
-      path: ['config', 'plugin-permissions'],
-      summary: 'Lista ou ajusta as permissões concedidas a um plugin instalado',
+      path: ['config', 'addon-permissions'],
+      summary: 'Lista ou ajusta as permissões concedidas a um addon instalado',
       description:
         'Sem flags lista a concessão atual; com --grant-auth/--revoke-auth ajusta a capacidade de auth (vale no próximo boot).',
-      args: [{ name: 'packageName', description: 'Nome do pacote do plugin', required: true }],
+      args: [{ name: 'packageName', description: 'Nome do pacote do addon', required: true }],
       options: [
         {
           flags: '--grant-auth',
           name: 'grantAuth',
-          description: 'Concede a capacidade auth ao plugin',
+          description: 'Concede a capacidade auth ao addon',
           defaultValue: false,
         },
         {
           flags: '--revoke-auth',
           name: 'revokeAuth',
-          description: 'Revoga a capacidade auth do plugin',
+          description: 'Revoga a capacidade auth do addon',
           defaultValue: false,
         },
       ],
-      loadHeadless: () => import('../commands/config-plugin-permissions.js'),
+      loadHeadless: () => import('../commands/config-addon-permissions.js'),
     },
     {
       path: ['config', 'reset'],

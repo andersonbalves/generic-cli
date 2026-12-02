@@ -2,7 +2,7 @@ import type { RawCommandInput, TuiViewProps } from '@generic-cli/api';
 import {
   FarewellBanner,
   KeymapProvider,
-  PluginErrorBoundary,
+  AddonErrorBoundary,
   ThemeProvider,
   mountTui,
   renderTuiToString,
@@ -56,9 +56,9 @@ export async function launchCommandTui(
   const tuiModule = await entry.command.loadTui();
   const ViewComponent = tuiModule.View as (props: TuiViewProps) => React.ReactElement;
   const ctx =
-    entry.plugin.kind === 'module'
-      ? runtime.createPlatformContext(entry.plugin)
-      : runtime.createPluginContext(entry.plugin);
+    entry.addon.kind === 'module'
+      ? runtime.createPlatformContext(entry.addon)
+      : runtime.createAddonContext(entry.addon);
   let exitCode = 0;
 
   const element = (
@@ -68,13 +68,13 @@ export async function launchCommandTui(
           exitCode = code;
         }}
       >
-        <PluginErrorBoundary
-          pluginId={entry.plugin.manifest.id}
-          onError={(pluginId, err) => {
+        <AddonErrorBoundary
+          addonId={entry.addon.manifest.id}
+          onError={(addonId, err) => {
             exitCode = 1;
             void runtime.telemetry.recordImmediate(
-              pluginId,
-              entry.plugin.trustTier,
+              addonId,
+              entry.addon.trustTier,
               'tui.unhandled_render_crash',
               { error: err instanceof Error ? err.message : String(err) },
             );
@@ -87,14 +87,14 @@ export async function launchCommandTui(
               exitCode = code;
             }}
           />
-        </PluginErrorBoundary>
+        </AddonErrorBoundary>
       </KeymapProvider>
     </ThemeProvider>
   );
 
   runtime.telemetry.record(
-    entry.plugin.manifest.id,
-    entry.plugin.trustTier,
+    entry.addon.manifest.id,
+    entry.addon.trustTier,
     'command.tui_opened',
     { command: entry.key, theme: theme.name },
   );

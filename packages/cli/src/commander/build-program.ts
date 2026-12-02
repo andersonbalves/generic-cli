@@ -4,7 +4,7 @@ import { installPeerDependencyRedirect } from '@generic-cli/core';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'node:module';
 import { loadBuiltinManifest } from '../builtin/load-builtins.js';
-import { BUILTIN_PLATFORM_MODULES, OFFICIAL_CATALOG } from '../plugins/official-catalog.js';
+import { BUILTIN_PLATFORM_MODULES, OFFICIAL_CATALOG } from '../addons/official-catalog.js';
 import { writeHeadlessFarewell } from './farewell-printer.js';
 import {
   DEFAULT_STREAMS,
@@ -56,16 +56,16 @@ export async function runCli(
     streams.stderr(`[WARN] ${configWarning}\n`);
   }
 
-  const devPluginDirs = (env['CLI_DEV_PLUGINS'] ?? '')
+  const devAddonDirs = (env['CLI_DEV_ADDONS'] ?? '')
     .split(',')
     .map((dir) => dir.trim())
     .filter((dir) => dir.length > 0);
 
-  // Single instance of react/ink/SDK: imports from the plugin home (or dev
-  // plugin dirs) resolve to the host's own copies before anything is imported.
+  // Single instance of react/ink/SDK: imports from the addon home (or dev
+  // addon dirs) resolve to the host's own copies before anything is imported.
   installPeerDependencyRedirect({
     hostRequire,
-    roots: [runtime.pluginHome.pluginsDir, ...devPluginDirs],
+    roots: [runtime.addonHome.addonsDir, ...devAddonDirs],
   });
 
   const warn = (message: string) => streams.stderr(`[WARN] ${message}\n`);
@@ -88,10 +88,10 @@ export async function runCli(
     }
   }
 
-  // 2. Built-in plugins from the official catalog (whitelist + vitrine).
+  // 2. Built-in addons from the official catalog (whitelist + vitrine).
   for (const catalogEntry of OFFICIAL_CATALOG) {
     if (!catalogEntry.builtin) continue;
-    if (!runtime.configStore.isPluginEnabled(catalogEntry.packageName)) continue;
+    if (!runtime.configStore.isAddonEnabled(catalogEntry.packageName)) continue;
     const loaded = await loadBuiltinManifest(hostRequire, catalogEntry.packageName);
     if (loaded.isErr()) {
       warn(loaded.error.message);
@@ -104,12 +104,12 @@ export async function runCli(
       catalogEntry,
     });
     if (registered.isErr()) {
-      warn(`Plugin built-in "${catalogEntry.packageName}" ignorado: ${registered.error.message}`);
+      warn(`Addon built-in "${catalogEntry.packageName}" ignorado: ${registered.error.message}`);
     }
   }
 
-  // 3. Installed plugins from the npm-managed plugin home (source of truth:
-  //    plugin home package.json + lockfile; the config entry toggles/grants).
+  // 3. Installed addons from the npm-managed addon home (source of truth:
+  //    addon home package.json + lockfile; the config entry toggles/grants).
   const homeDeps = runtime.installer.listInstalled();
   const builtinNames = new Set([
     ...BUILTIN_PLATFORM_MODULES,
@@ -119,7 +119,7 @@ export async function runCli(
     if (builtinNames.has(installed.packageName)) continue;
     if (!installed.enabled) continue;
     const registered = await runtime.registry.loadInstalled(
-      runtime.pluginHome.pluginsDir,
+      runtime.addonHome.addonsDir,
       installed.packageName,
       {
         origin: installed.origin ?? 'registry',
@@ -129,19 +129,19 @@ export async function runCli(
       },
     );
     if (registered.isErr()) {
-      warn(`Plugin instalado "${installed.packageName}" ignorado: ${registered.error.message}`);
+      warn(`Addon instalado "${installed.packageName}" ignorado: ${registered.error.message}`);
     }
   }
 
-  // 4. Dev plugins (CLI_DEV_PLUGINS), gated by the community policy.
-  if (devPluginDirs.length > 0) {
-    if (!runtime.configStore.getCliSettings().allowCommunityPlugins) {
-      warn('CLI_DEV_PLUGINS ignorado pois cli.allowCommunityPlugins=false em ~/.generic-cli/config.yaml.');
+  // 4. Dev addons (CLI_DEV_ADDONS), gated by the community policy.
+  if (devAddonDirs.length > 0) {
+    if (!runtime.configStore.getCliSettings().allowCommunityAddons) {
+      warn('CLI_DEV_ADDONS ignorado pois cli.allowCommunityAddons=false em ~/.generic-cli/config.yaml.');
     } else {
-      for (const dir of devPluginDirs) {
+      for (const dir of devAddonDirs) {
         const registered = await runtime.registry.loadDevDir(dir);
         if (registered.isErr()) {
-          warn(`Plugin externo ignorado (${dir}): ${registered.error.message}`);
+          warn(`Addon externo ignorado (${dir}): ${registered.error.message}`);
         }
       }
     }
@@ -217,7 +217,7 @@ export async function runCli(
     const segmentName = groupPath[groupPath.length - 1]!;
     const groupCmd = parent
       .command(segmentName)
-      .description(`Comandos do grupo "${key}" (compartilhado entre plugins)`);
+      .description(`Comandos do grupo "${key}" (compartilhado entre addons)`);
 
     const groupEntry = runtime.registry.getEntryByKey(key);
     groupCmd.action(async () => {
@@ -256,7 +256,7 @@ export async function runCli(
     globalOpts: GlobalCliFlags,
     execEnv: ExecutionEnv,
   ): Promise<void> => {
-    const { command, plugin } = entry;
+    const { command, addon } = entry;
     const mode = command.resolveMode
       ? command.resolveMode(rawInput, execEnv)
       : 'headless';
@@ -289,7 +289,7 @@ export async function runCli(
   );
 
   for (const entry of entries) {
-    const { command, plugin } = entry;
+    const { command, addon } = entry;
     const parent =
       command.path.length === 1
         ? program
@@ -300,8 +300,8 @@ export async function runCli(
       .command(leafName)
       .summary(command.summary)
       .description(
-        `${command.description ?? command.summary}\nExtensão: ${plugin.manifest.id} [${plugin.trustTier}${
-          plugin.trustTier !== 'builtin' ? ` via ${plugin.origin}` : ''
+        `${command.description ?? command.summary}\nExtensão: ${addon.manifest.id} [${addon.trustTier}${
+          addon.trustTier !== 'builtin' ? ` via ${addon.origin}` : ''
         }]`,
       );
 
@@ -408,13 +408,13 @@ export async function runCli(
 
 /**
  * Root `--help` shows the full command tree with attribution to the
- * module/plugin that contributes each command.
+ * module/addon that contributes each command.
  */
 function buildCommandTreeHelp(entries: readonly ResolvedCommandEntry[]): string {
   if (entries.length === 0) return '';
   const byOwner = new Map<string, string[]>();
   for (const entry of [...entries].sort((a, b) => a.key.localeCompare(b.key))) {
-    const owner = entry.plugin.manifest.id;
+    const owner = entry.addon.manifest.id;
     const list = byOwner.get(owner) ?? [];
     list.push(entry.key);
     byOwner.set(owner, list);

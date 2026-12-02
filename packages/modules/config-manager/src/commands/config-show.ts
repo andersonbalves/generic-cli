@@ -12,7 +12,7 @@ export interface ConfigSummaryData {
   readonly availableThemes: readonly string[];
   readonly cli: unknown;
   readonly trustedRegistries: readonly string[];
-  readonly plugins: Readonly<Record<string, unknown>>;
+  readonly addons: Readonly<Record<string, unknown>>;
 }
 
 export function execute(
@@ -20,7 +20,7 @@ export function execute(
 ): Result<HeadlessOutput<ConfigSummaryData>, CliError> {
   const settings = ctx.platform.settings;
   const availableThemes = settings.listAvailableThemeNames();
-  const pluginRoots = settings.getAllPluginRootSettings();
+  const addonRoots = settings.getAllAddonRootSettings();
   const cliSettings = settings.getCliSettings();
 
   const payload: ConfigSummaryData = {
@@ -29,7 +29,7 @@ export function execute(
     availableThemes,
     cli: cliSettings,
     trustedRegistries: cliSettings.trustedRegistries,
-    plugins: pluginRoots,
+    addons: addonRoots,
   };
 
   return ok({
@@ -38,7 +38,7 @@ export function execute(
       `Arquivo de configuração: ${settings.getConfigPath()}`,
       `Temas customizados:      ${settings.getThemesDir()}/*.yaml`,
       `Temas disponíveis:       ${availableThemes.join(', ')}`,
-      `Registries confiáveis:   ${cliSettings.trustedRegistries.length > 0 ? cliSettings.trustedRegistries.join(', ') : '(qualquer registry para plugins do catálogo)'}`,
+      `Registries confiáveis:   ${cliSettings.trustedRegistries.length > 0 ? cliSettings.trustedRegistries.join(', ') : '(qualquer registry para addons do catálogo)'}`,
     ].join('\n'),
     table: {
       columns: [
@@ -53,13 +53,13 @@ export function execute(
           description: 'Tema padrão (preset ou nome em ~/.generic-cli/themes/*.yaml)',
         },
         {
-          key: 'allowPluginInstall',
-          value: cliSettings.allowPluginInstall,
-          description: 'Permite instalar novos plugins (Marketplace / npm)',
+          key: 'allowAddonInstall',
+          value: cliSettings.allowAddonInstall,
+          description: 'Permite instalar novos addons (Marketplace / npm)',
         },
         {
-          key: 'allowCommunityPlugins',
-          value: cliSettings.allowCommunityPlugins,
+          key: 'allowCommunityAddons',
+          value: cliSettings.allowCommunityAddons,
           description: 'Permite módulos npm não-oficiais',
         },
         {
@@ -75,14 +75,14 @@ export function execute(
         {
           key: 'trustedRegistries',
           value: cliSettings.trustedRegistries.join(', ') || '(qualquer)',
-          description: 'Hosts de registry aptos a certificar plugins oficiais',
+          description: 'Hosts de registry aptos a certificar addons oficiais',
         },
         {
-          key: 'installedPlugins',
-          value: cliSettings.installedPlugins
+          key: 'installedAddons',
+          value: cliSettings.installedAddons
             .map((p) => `${p.packageName}${p.enabled ? '' : ' (inativo)'}`)
             .join(', '),
-          description: 'Plugins registrados na CLI (built-ins vêm do catálogo)',
+          description: 'Addons registrados na CLI (built-ins vêm do catálogo)',
         },
       ],
     },

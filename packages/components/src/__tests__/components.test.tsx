@@ -9,19 +9,19 @@ import {
   KeymapProvider,
   MultiSelectList,
   Panel,
-  PluginErrorBoundary,
+  AddonErrorBoundary,
   ThemeProvider,
   TreeView,
   renderTuiToString,
-  usePluginShortcuts,
+  useAddonShortcuts,
 } from '../index.js';
 
-function BrokenPluginView(): React.ReactElement {
-  throw new Error('Simulated React render crash inside plugin');
+function BrokenAddonView(): React.ReactElement {
+  throw new Error('Simulated React render crash inside addon');
 }
 
-function PluginViewWithCustomShortcuts(): React.ReactElement {
-  usePluginShortcuts([
+function AddonViewWithCustomShortcuts(): React.ReactElement {
+  useAddonShortcuts([
     { key: 's', action: 'Mudar Escopo', handler: () => {} },
     { key: 'r', action: 'Recarregar', handler: () => {} },
   ]);
@@ -41,7 +41,7 @@ function PluginViewWithCustomShortcuts(): React.ReactElement {
           {
             id: 'official',
             label: 'Marketplace Oficial',
-            children: [{ id: 'skills', label: '@generic-cli/plugin-skills' }],
+            children: [{ id: 'skills', label: '@generic-cli/addon-skills' }],
           },
         ]}
       />
@@ -51,11 +51,11 @@ function PluginViewWithCustomShortcuts(): React.ReactElement {
 }
 
 describe('@generic-cli/components modular Design System & Keymap', () => {
-  it('renders MultiSelectList, TreeView, FarewellBanner, and dynamic plugin shortcuts in KeyHintBar', () => {
+  it('renders MultiSelectList, TreeView, FarewellBanner, and dynamic addon shortcuts in KeyHintBar', () => {
     const output = renderTuiToString(
       <ThemeProvider initialTheme={BUILT_IN_THEMES['catppuccin']}>
         <KeymapProvider>
-          <PluginViewWithCustomShortcuts />
+          <AddonViewWithCustomShortcuts />
           <FarewellBanner cliName="Generic CLI" />
         </KeymapProvider>
       </ThemeProvider>,
@@ -69,27 +69,27 @@ describe('@generic-cli/components modular Design System & Keymap', () => {
     assert.match(output, /Sessão encerrada com sucesso/);
   });
 
-  it('renders DataTable and isolates render crashes via PluginErrorBoundary', () => {
-    let capturedPluginId = '';
+  it('renders DataTable and isolates render crashes via AddonErrorBoundary', () => {
+    let capturedAddonId = '';
     const output = renderTuiToString(
       <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
         <DataTable
           columns={[{ key: 'name', header: 'Skill' }]}
           rows={[{ name: 'cve-guardian' }]}
         />
-        <PluginErrorBoundary
-          pluginId="@broken/plugin"
+        <AddonErrorBoundary
+          addonId="@broken/addon"
           onError={(id) => {
-            capturedPluginId = id;
+            capturedAddonId = id;
           }}
         >
-          <BrokenPluginView />
-        </PluginErrorBoundary>
+          <BrokenAddonView />
+        </AddonErrorBoundary>
       </ThemeProvider>,
     );
 
-    assert.equal(capturedPluginId, '@broken/plugin');
+    assert.equal(capturedAddonId, '@broken/addon');
     assert.match(output, /cve-guardian/);
-    assert.match(output, /Falha inesperada isolada no plugin "@broken\/plugin"/);
+    assert.match(output, /Falha inesperada isolada no addon "@broken\/addon"/);
   });
 });

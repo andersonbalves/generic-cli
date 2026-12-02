@@ -49,7 +49,7 @@ export function GroupSelectorView({
     <Stack gap={1} paddingY={1}>
       <Panel
         title={`Subcomandos disponíveis para "${groupName}"`}
-        subtitle="Árvore mesclada de múltiplos plugins"
+        subtitle="Árvore mesclada de múltiplos addons"
         borderColor="border.focus"
       >
         <Text color="fg.secondary">
@@ -61,8 +61,8 @@ export function GroupSelectorView({
             return {
               id: entry.key,
               label: `${groupName} ${subPath}`,
-              badge: entry.plugin.manifest.id,
-              badgeVariant: entry.plugin.trustTier === 'official' ? 'brand' : 'warning',
+              badge: entry.addon.manifest.id,
+              badgeVariant: entry.addon.trustTier === 'official' ? 'brand' : 'warning',
               description: entry.command.summary,
               value: entry,
             };

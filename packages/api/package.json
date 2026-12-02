@@ -1,7 +1,7 @@
 {
   "name": "@generic-cli/api",
   "version": "1.0.0",
-  "description": "Public contracts, functional Result primitives, and testing helpers for Generic CLI plugins",
+  "description": "Public contracts, functional Result primitives, and testing helpers for Generic CLI addons",
   "type": "module",
   "files": ["dist"],
   "exports": {

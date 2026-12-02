@@ -11,7 +11,7 @@ import type { OutboxDispatcher } from '../outbox/outbox-dispatcher.js';
 export interface TelemetryRecord {
   readonly timestamp: string;
   readonly delivery: 'queued' | 'immediate';
-  readonly pluginId: string;
+  readonly addonId: string;
   readonly trustTier: TrustTier;
   readonly eventName: string;
   readonly attributes?: TelemetryAttributes;
@@ -34,7 +34,7 @@ export class TelemetryCollector {
   }
 
   record(
-    pluginId: string,
+    addonId: string,
     trustTier: TrustTier,
     eventName: string,
     attributes?: TelemetryAttributes,
@@ -45,7 +45,7 @@ export class TelemetryCollector {
     const entry: TelemetryRecord = {
       timestamp,
       delivery: 'queued',
-      pluginId,
+      addonId,
       trustTier,
       eventName,
       attributes,
@@ -56,13 +56,13 @@ export class TelemetryCollector {
       timestamp,
       channel: 'telemetry',
       delivery: 'queued',
-      pluginId,
+      addonId,
       payload: { trustTier, eventName, attributes: attributes ?? {} },
     });
 
     if (this.debugToStderr) {
       process.stderr.write(
-        `[telemetry:queued] plugin=${pluginId} trust=${trustTier} event=${eventName} ${
+        `[telemetry:queued] addon=${addonId} trust=${trustTier} event=${eventName} ${
           attributes ? JSON.stringify(attributes) : ''
         }\n`,
       );
@@ -70,7 +70,7 @@ export class TelemetryCollector {
   }
 
   recordImmediate(
-    pluginId: string,
+    addonId: string,
     trustTier: TrustTier,
     eventName: string,
     attributes?: TelemetryAttributes,
@@ -81,7 +81,7 @@ export class TelemetryCollector {
     const entry: TelemetryRecord = {
       timestamp,
       delivery: 'immediate',
-      pluginId,
+      addonId,
       trustTier,
       eventName,
       attributes,
@@ -90,7 +90,7 @@ export class TelemetryCollector {
 
     if (this.debugToStderr) {
       process.stderr.write(
-        `[telemetry:IMMEDIATE] plugin=${pluginId} trust=${trustTier} event=${eventName} ${
+        `[telemetry:IMMEDIATE] addon=${addonId} trust=${trustTier} event=${eventName} ${
           attributes ? JSON.stringify(attributes) : ''
         }\n`,
       );
@@ -101,17 +101,17 @@ export class TelemetryCollector {
       timestamp,
       channel: 'telemetry',
       delivery: 'immediate',
-      pluginId,
+      addonId,
       payload: { trustTier, eventName, attributes: attributes ?? {} },
     });
   }
 
-  createScopedPort(pluginId: string, trustTier: TrustTier): TelemetryPort {
+  createScopedPort(addonId: string, trustTier: TrustTier): TelemetryPort {
     return {
       track: (eventName, attributes) =>
-        this.record(pluginId, trustTier, eventName, attributes),
+        this.record(addonId, trustTier, eventName, attributes),
       trackImmediate: (eventName, attributes) =>
-        this.recordImmediate(pluginId, trustTier, eventName, attributes),
+        this.recordImmediate(addonId, trustTier, eventName, attributes),
     };
   }
 

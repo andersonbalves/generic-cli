@@ -8,7 +8,7 @@ export interface OutboxEnvelope {
   readonly timestamp: string;
   readonly channel: 'telemetry' | 'log';
   readonly delivery: 'queued' | 'immediate';
-  readonly pluginId: string;
+  readonly addonId: string;
   readonly payload: Readonly<Record<string, unknown>>;
 }
 

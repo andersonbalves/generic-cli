@@ -1,22 +1,22 @@
-import type { CliGlobalSettings, InstalledPluginConfigEntry } from '@generic-cli/api';
+import type { CliGlobalSettings, InstalledAddonConfigEntry } from '@generic-cli/api';
 import * as z from 'zod';
 
 export type EditableCliSettingKey =
   | 'theme'
-  | 'allowPluginInstall'
-  | 'allowCommunityPlugins'
+  | 'allowAddonInstall'
+  | 'allowCommunityAddons'
   | 'telemetryEnabled'
   | 'showFarewell';
 
 export const EDITABLE_CLI_SETTING_KEYS: readonly EditableCliSettingKey[] = [
   'theme',
-  'allowPluginInstall',
-  'allowCommunityPlugins',
+  'allowAddonInstall',
+  'allowCommunityAddons',
   'telemetryEnabled',
   'showFarewell',
 ];
 
-export const InstalledPluginEntrySchema = z.object({
+export const InstalledAddonEntrySchema = z.object({
   packageName: z.string().min(1),
   trustTier: z.enum(['official', 'community', 'builtin']),
   enabled: z.boolean().default(true),
@@ -34,29 +34,29 @@ export const InstalledPluginEntrySchema = z.object({
 
 export const CliSectionSchema = z.object({
   theme: z.string().min(1).default('dark'),
-  allowPluginInstall: z.boolean().default(true),
-  allowCommunityPlugins: z.boolean().default(true),
+  allowAddonInstall: z.boolean().default(true),
+  allowCommunityAddons: z.boolean().default(true),
   telemetryEnabled: z.boolean().default(true),
   showFarewell: z.boolean().default(true),
   trustedRegistries: z.array(z.string().min(1)).default([]),
-  installedPlugins: z.array(InstalledPluginEntrySchema).default([]),
+  installedAddons: z.array(InstalledAddonEntrySchema).default([]),
 });
 
 export function createDefaultCliSettings(): CliGlobalSettings {
   return {
     theme: 'dark',
-    allowPluginInstall: true,
-    allowCommunityPlugins: true,
+    allowAddonInstall: true,
+    allowCommunityAddons: true,
     telemetryEnabled: true,
     showFarewell: true,
     trustedRegistries: [],
-    installedPlugins: [],
+    installedAddons: [],
   };
 }
 
 export function toInstalledEntry(
-  entry: InstalledPluginConfigEntry,
-): z.output<typeof InstalledPluginEntrySchema> {
+  entry: InstalledAddonConfigEntry,
+): z.output<typeof InstalledAddonEntrySchema> {
   return {
     packageName: entry.packageName,
     trustTier: entry.trustTier,

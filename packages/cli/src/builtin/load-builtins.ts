@@ -2,7 +2,7 @@ import { CliError, type Result, err, ok } from '@generic-cli/api';
 
 /**
  * Resolves and imports the manifests of extensions that ship with the CLI
- * (platform modules and built-in plugins). The host has no static imports of
+ * (platform modules and built-in addons). The host has no static imports of
  * them — discovery is by package name, loading is lazy via dynamic import().
  */
 export async function loadBuiltinManifest(

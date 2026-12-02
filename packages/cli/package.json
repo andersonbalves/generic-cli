@@ -25,8 +25,8 @@
     "@generic-cli/config-manager": "workspace:^",
     "@generic-cli/core": "workspace:^",
     "@generic-cli/platform-api": "workspace:^",
-    "@generic-cli/plugin-manager": "workspace:^",
-    "@generic-cli/plugin-skills": "workspace:^",
+    "@generic-cli/addon-manager": "workspace:^",
+    "@generic-cli/addon-skills": "workspace:^",
     "commander": "^14.0.0",
     "react": "^19.0.0"
   },

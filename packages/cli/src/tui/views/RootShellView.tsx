@@ -14,7 +14,7 @@ import React, { useEffect, useState } from 'react';
 import { CommandHostContainer } from './CommandHostContainer.js';
 
 type RootSelection =
-  | { readonly kind: 'plugin_cmd'; readonly entry: ResolvedCommandEntry };
+  | { readonly kind: 'addon_cmd'; readonly entry: ResolvedCommandEntry };
 
 export function RootShellView({
   runtime,
@@ -36,7 +36,7 @@ export function RootShellView({
     });
   }, [activeSubscreen, pushBackHandler]);
 
-  if (activeSubscreen?.kind === 'plugin_cmd') {
+  if (activeSubscreen?.kind === 'addon_cmd') {
     return (
       <CommandHostContainer
         runtime={runtime}
@@ -47,7 +47,7 @@ export function RootShellView({
     );
   }
 
-  const plugins = runtime.registry.listPlugins();
+  const addons = runtime.registry.listAddons();
   const commands = runtime.registry.listCommands();
 
   return (
@@ -62,12 +62,12 @@ export function RootShellView({
 
       <Panel
         title="Generic CLI — Plataforma Modular InnerSource"
-        subtitle={`${plugins.length + runtime.registry.listModules().length} extensões ativas (lazy loaded)`}
+        subtitle={`${addons.length + runtime.registry.listModules().length} extensões ativas (lazy loaded)`}
         borderColor="border.focus"
       >
         <Row gap={2} wrap="wrap">
           <Text color="fg.secondary">Extensões ativas:</Text>
-          {[...runtime.registry.listModules(), ...plugins].map((p) => (
+          {[...runtime.registry.listModules(), ...addons].map((p) => (
             <Row key={p.manifest.id} gap={0}>
               <Badge variant={p.trustTier === 'community' ? 'warning' : 'success'}>
                 {p.manifest.id}
@@ -84,13 +84,13 @@ export function RootShellView({
           items={commands.map((entry) => ({
             id: entry.key,
             label: entry.key,
-            badge: entry.plugin.manifest.name,
+            badge: entry.addon.manifest.name,
             badgeVariant:
-              entry.plugin.trustTier === 'community'
+              entry.addon.trustTier === 'community'
                 ? ('warning' as const)
                 : ('info' as const),
             description: entry.command.summary,
-            value: { kind: 'plugin_cmd', entry } as RootSelection,
+            value: { kind: 'addon_cmd', entry } as RootSelection,
           }))}
           onSelect={(item) => setActiveSubscreen(item.value)}
         />

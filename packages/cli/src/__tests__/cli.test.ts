@@ -89,14 +89,14 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-mkt-'));
     try {
       // Official Marketplace TUI lists official catalog entries + `[n]` shortcut
-      // for external npm modules (real installs are covered in plugin-lifecycle tests).
+      // for external npm modules (real installs are covered in addon-lifecycle tests).
       const mktBuf = createBufferStreams();
-      await runCli(['node', 'generic-cli', 'install', 'cli-plugin', '--simulate-tui'], {
+      await runCli(['node', 'generic-cli', 'install', 'addon', '--simulate-tui'], {
         streams: mktBuf.streams,
         homeDir: tempHome,
       });
-      assert.match(mktBuf.getStdout(), /Marketplace Oficial de Plugins/);
-      assert.match(mktBuf.getStdout(), /@generic-cli\/plugin-spec-driven/);
+      assert.match(mktBuf.getStdout(), /Marketplace Oficial de Addons/);
+      assert.match(mktBuf.getStdout(), /@generic-cli\/addon-spec-driven/);
       assert.match(mktBuf.getStdout(), /\[n\] Instalar módulo npm externo/);
       assert.match(mktBuf.getStdout(), /Sessão encerrada com sucesso\. Até logo!/);
     } finally {
@@ -104,7 +104,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
     }
   });
 
-  it('manages ~/.generic-cli/config.yaml, ~/.generic-cli/themes/*.yaml, and plugin shortcuts', async () => {
+  it('manages ~/.generic-cli/config.yaml, ~/.generic-cli/themes/*.yaml, and addon shortcuts', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-cfg-'));
     try {
       const themesDir = join(tempHome, 'themes');
@@ -136,7 +136,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
     }
   });
 
-  it('dynamically loads external Polyrepo plugin (`CLI_DEV_PLUGINS`) using v1 compatibility adapter', async () => {
+  it('dynamically loads external Polyrepo addon (`CLI_DEV_ADDONS`) using v1 compatibility adapter', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-ext-'));
     try {
       const externalDir = resolve(process.cwd(), 'examples/community-hello');
@@ -144,39 +144,39 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       const { exitCode } = await runCli(['node', 'generic-cli', 'hello'], {
         streams: buf.streams,
         homeDir: tempHome,
-        env: { ...process.env, CLI_DEV_PLUGINS: externalDir },
+        env: { ...process.env, CLI_DEV_ADDONS: externalDir },
       });
 
       assert.equal(exitCode, 0);
-      assert.match(buf.getStdout(), /@community\/plugin-hello/);
+      assert.match(buf.getStdout(), /@community\/addon-hello/);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
     }
   });
 
-  it('scaffolds a new plugin via `init cli-plugin`, compiles it with TypeScript 7, and executes its Headless + TUI modes', async () => {
+  it('scaffolds a new addon via `init addon`, compiles it with TypeScript 7, and executes its Headless + TUI modes', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-scaffold-home-'));
-    const tempScaffoldDir = mkdtempSync(join(tmpdir(), 'cli-generated-plugin-'));
+    const tempScaffoldDir = mkdtempSync(join(tmpdir(), 'cli-generated-addon-'));
 
     try {
       // 1. Render interactive Wizard TUI when invoked without package name
       const wizardBuf = createBufferStreams();
-      await runCli(['node', 'generic-cli', 'init', 'cli-plugin', '--simulate-tui'], {
+      await runCli(['node', 'generic-cli', 'init', 'addon', '--simulate-tui'], {
         streams: wizardBuf.streams,
         homeDir: tempHome,
       });
-      assert.match(wizardBuf.getStdout(), /Gerador Interativo de CLI Plugin/);
+      assert.match(wizardBuf.getStdout(), /Gerador Interativo de CLI Addon/);
       assert.match(wizardBuf.getStdout(), /1\. Nome do pacote NPM/);
 
-      // 2. Generate full Headless + TUI plugin via headless CLI
+      // 2. Generate full Headless + TUI addon via headless CLI
       const genBuf = createBufferStreams();
       const genRun = await runCli(
         [
           'node',
           'generic-cli',
           'init',
-          'cli-plugin',
-          '@acme/plugin-deploy',
+          'addon',
+          '@acme/addon-deploy',
           '--command',
           'deploy app',
           '--dir',
@@ -187,9 +187,9 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       );
       assert.equal(genRun.exitCode, 0);
 
-      // 3. Link workspace SDK dependencies and compile the generated plugin with native TypeScript 7 `tsc`
+      // 3. Link workspace SDK dependencies and compile the generated addon with native TypeScript 7 `tsc`
       symlinkSync(
-        resolve(process.cwd(), 'packages/modules/plugin-manager/node_modules'),
+        resolve(process.cwd(), 'packages/modules/addon-manager/node_modules'),
         join(tempScaffoldDir, 'node_modules'),
         'dir',
       );
@@ -198,7 +198,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
         stdio: 'pipe',
       });
 
-      // 4. Load the newly compiled plugin into the CLI via CLI_DEV_PLUGINS and run both Headless and TUI!
+      // 4. Load the newly compiled addon into the CLI via CLI_DEV_ADDONS and run both Headless and TUI!
       const execHeadlessBuf = createBufferStreams();
       const execHeadless = await runCli(
         ['node', 'generic-cli', 'deploy', 'app', 'prod-api', '--dry-run', '--json'],
@@ -206,7 +206,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
           streams: execHeadlessBuf.streams,
           isTTY: false,
           homeDir: tempHome,
-          env: { ...process.env, CLI_DEV_PLUGINS: tempScaffoldDir },
+          env: { ...process.env, CLI_DEV_ADDONS: tempScaffoldDir },
         },
       );
       assert.equal(execHeadless.exitCode, 0);
@@ -224,11 +224,11 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
         {
           streams: execTuiBuf.streams,
           homeDir: tempHome,
-          env: { ...process.env, CLI_DEV_PLUGINS: tempScaffoldDir },
+          env: { ...process.env, CLI_DEV_ADDONS: tempScaffoldDir },
         },
       );
       assert.equal(execTui.exitCode, 0);
-      assert.match(execTuiBuf.getStdout(), /Deploy Plugin/);
+      assert.match(execTuiBuf.getStdout(), /Deploy Addon/);
       assert.match(execTuiBuf.getStdout(), /\[d\] Alternar Dry-Run/);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });

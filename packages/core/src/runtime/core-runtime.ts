@@ -2,8 +2,8 @@ import {
   CliError,
   type GrantedPermissions,
   type HeadlessOutput,
-  type PluginContext,
-  type PluginOrigin,
+  type AddonContext,
+  type AddonOrigin,
   type RawCommandInput,
   type Result,
   err,
@@ -16,18 +16,18 @@ import { CliConfigStore } from '../config/cli-config-store.js';
 import { createConfigPort } from '../config/create-config-port.js';
 import { StructuredLogger } from '../logging/structured-logger.js';
 import { OutboxDispatcher } from '../outbox/outbox-dispatcher.js';
-import { resolvePluginHomePaths, type PluginHomePaths } from '../plugins/plugin-home.js';
+import { resolveAddonHomePaths, type AddonHomePaths } from '../addons/addon-home.js';
 import {
-  PluginRegistry,
-  type RegisteredPlugin,
+  AddonRegistry,
+  type RegisteredAddon,
   type ResolvedCommandEntry,
-} from '../plugins/plugin-registry.js';
-import { PluginInstaller } from '../plugins/plugin-installer.js';
+} from '../addons/addon-registry.js';
+import { AddonInstaller } from '../addons/addon-installer.js';
 import { TelemetryCollector } from '../telemetry/telemetry-service.js';
 import { type ThemeLoadResult, loadThemeWithFallback } from '../themes/load-theme.js';
 import { resolveGrantedPermissions } from './capability-policy.js';
 import { normalizeCliError } from './normalize-error.js';
-import { buildPluginAdminPort, buildSettingsAdminPort, catalogFor } from './platform-ports.js';
+import { buildAddonAdminPort, buildSettingsAdminPort, catalogFor } from './platform-ports.js';
 
 export interface CoreRuntimeOptions {
   readonly env?: NodeJS.ProcessEnv;
@@ -44,9 +44,9 @@ export class CoreRuntime {
   readonly configStore: CliConfigStore;
   readonly outbox: OutboxDispatcher;
   readonly telemetry: TelemetryCollector;
-  readonly registry: PluginRegistry;
-  readonly installer: PluginInstaller;
-  readonly pluginHome: PluginHomePaths;
+  readonly registry: AddonRegistry;
+  readonly installer: AddonInstaller;
+  readonly addonHome: AddonHomePaths;
   readonly catalog: readonly CatalogEntry[];
   private readonly env: NodeJS.ProcessEnv;
   private readonly cwd: string;
@@ -64,7 +64,7 @@ export class CoreRuntime {
     });
 
     this.outbox = new OutboxDispatcher(this.configStore.paths.outboxDir);
-    this.pluginHome = resolvePluginHomePaths(this.configStore.paths.homeDir);
+    this.addonHome = resolveAddonHomePaths(this.configStore.paths.homeDir);
     this.catalog = options.catalog ?? [];
 
     const debugTelemetry =
@@ -76,15 +76,15 @@ export class CoreRuntime {
       isEnabled: () => this.configStore.getCliSettings().telemetryEnabled,
     });
 
-    this.registry = new PluginRegistry({
+    this.registry = new AddonRegistry({
       telemetry: this.telemetry,
       trustedRegistries: this.configStore.getCliSettings().trustedRegistries,
       isDevMode: this.env['CLI_ENV'] === 'dev' || debugTelemetry,
     });
 
-    this.installer = new PluginInstaller({
+    this.installer = new AddonInstaller({
       configStore: this.configStore,
-      paths: this.pluginHome,
+      paths: this.addonHome,
       catalog: this.catalog,
       trustedRegistries: this.configStore.getCliSettings().trustedRegistries,
       env: this.env,
@@ -110,45 +110,45 @@ export class CoreRuntime {
     return result;
   }
 
-  private effectiveGrant(plugin: RegisteredPlugin): GrantedPermissions {
+  private effectiveGrant(addon: RegisteredAddon): GrantedPermissions {
     // Platform modules are trusted platform code: full access.
-    if (plugin.kind === 'module') {
+    if (addon.kind === 'module') {
       return { auth: true, env: Object.keys(this.env) };
     }
     const entry =
-      plugin.origin === 'registry' || plugin.origin === 'tarball'
-        ? this.configStore.getInstalledPluginEntry(plugin.packageName)
+      addon.origin === 'registry' || addon.origin === 'tarball'
+        ? this.configStore.getInstalledAddonEntry(addon.packageName)
         : undefined;
     return resolveGrantedPermissions({
-      trustTier: plugin.trustTier,
-      origin: plugin.origin,
-      declared: plugin.declaredPermissions,
+      trustTier: addon.trustTier,
+      origin: addon.origin,
+      declared: addon.declaredPermissions,
       grant: entry?.permissions,
     });
   }
 
-  private createBaseContext(plugin: RegisteredPlugin): {
-    pluginId: string;
-    trustTier: typeof plugin.trustTier;
-    origin: PluginOrigin;
+  private createBaseContext(addon: RegisteredAddon): {
+    addonId: string;
+    trustTier: typeof addon.trustTier;
+    origin: AddonOrigin;
     permissions: GrantedPermissions;
     logger: StructuredLogger;
     telemetryPort: ReturnType<TelemetryCollector['createScopedPort']>;
-    auth: PluginContext['auth'];
-    config: PluginContext['config'];
+    auth: AddonContext['auth'];
+    config: AddonContext['config'];
   } {
-    const pluginId = plugin.manifest.id;
-    const granted = this.effectiveGrant(plugin);
-    const trustTier = plugin.trustTier;
+    const addonId = addon.manifest.id;
+    const granted = this.effectiveGrant(addon);
+    const trustTier = addon.trustTier;
 
     const deniedAuthAudited = { done: false };
     const deniedAuth = {
       getSession: () => {
-        this.auditCapabilityDenied(plugin, deniedAuthAudited);
+        this.auditCapabilityDenied(addon, deniedAuthAudited);
         return errAsync(
           CliError.auth(
             'CAPABILITY_DENIED',
-            `O plugin "${pluginId}" não tem a capacidade "auth" concedida.`,
+            `O addon "${addonId}" não tem a capacidade "auth" concedida.`,
             {
               hint: 'Declare "permissions.auth" no manifesto e obtenha a concessão do usuário na instalação.',
             },
@@ -156,11 +156,11 @@ export class CoreRuntime {
         );
       },
       requireSession: () => {
-        this.auditCapabilityDenied(plugin, deniedAuthAudited);
+        this.auditCapabilityDenied(addon, deniedAuthAudited);
         return errAsync(
           CliError.auth(
             'CAPABILITY_DENIED',
-            `O plugin "${pluginId}" não tem a capacidade "auth" concedida.`,
+            `O addon "${addonId}" não tem a capacidade "auth" concedida.`,
             {
               hint: 'Declare "permissions.auth" no manifesto e obtenha a concessão do usuário na instalação.',
             },
@@ -168,44 +168,44 @@ export class CoreRuntime {
         );
       },
       withSession: () => {
-        this.auditCapabilityDenied(plugin, deniedAuthAudited);
+        this.auditCapabilityDenied(addon, deniedAuthAudited);
         return errAsync(
-          CliError.auth('CAPABILITY_DENIED', `O plugin "${pluginId}" não tem a capacidade "auth" concedida.`),
+          CliError.auth('CAPABILITY_DENIED', `O addon "${addonId}" não tem a capacidade "auth" concedida.`),
         );
       },
       fetch: () => {
-        this.auditCapabilityDenied(plugin, deniedAuthAudited);
+        this.auditCapabilityDenied(addon, deniedAuthAudited);
         return errAsync(
-          CliError.auth('CAPABILITY_DENIED', `O plugin "${pluginId}" não tem a capacidade "auth" concedida.`),
+          CliError.auth('CAPABILITY_DENIED', `O addon "${addonId}" não tem a capacidade "auth" concedida.`),
         );
       },
     };
 
     return {
-      pluginId,
+      addonId,
       trustTier,
-      origin: plugin.origin,
+      origin: addon.origin,
       permissions: granted,
-      logger: new StructuredLogger(pluginId, {
+      logger: new StructuredLogger(addonId, {
         verbose: this.verbose,
         outbox: this.outbox,
       }),
-      telemetryPort: this.telemetry.createScopedPort(pluginId, trustTier),
+      telemetryPort: this.telemetry.createScopedPort(addonId, trustTier),
       auth: granted.auth ? createAuthService(this.env) : deniedAuth,
       config: createConfigPort({
-        pluginId,
+        addonId,
         trustTier,
-        origin: plugin.origin,
+        origin: addon.origin,
         grantedPermissions: granted,
         configStore: this.configStore,
         env: this.env,
         cwd: this.cwd,
         auditHooks: {
           onEnvDenied: (key) => {
-            this.telemetry.record(pluginId, trustTier, 'security.env_denied', {
+            this.telemetry.record(addonId, trustTier, 'security.env_denied', {
               key,
               trustTier,
-              origin: plugin.origin,
+              origin: addon.origin,
             });
           },
         },
@@ -213,21 +213,21 @@ export class CoreRuntime {
     };
   }
 
-  private auditCapabilityDenied(plugin: RegisteredPlugin, flag: { done: boolean }): void {
+  private auditCapabilityDenied(addon: RegisteredAddon, flag: { done: boolean }): void {
     if (flag.done) return;
     flag.done = true;
     void this.telemetry.recordImmediate(
-      plugin.manifest.id,
-      plugin.trustTier,
+      addon.manifest.id,
+      addon.trustTier,
       'security.capability_denied',
-      { trustTier: plugin.trustTier, origin: plugin.origin },
+      { trustTier: addon.trustTier, origin: addon.origin },
     );
   }
 
-  createPluginContext(plugin: RegisteredPlugin): PluginContext {
-    const base = this.createBaseContext(plugin);
+  createAddonContext(addon: RegisteredAddon): AddonContext {
+    const base = this.createBaseContext(addon);
     return {
-      pluginId: base.pluginId,
+      addonId: base.addonId,
       trustTier: base.trustTier,
       permissions: base.permissions,
       auth: base.auth,
@@ -237,11 +237,11 @@ export class CoreRuntime {
     };
   }
 
-  createPlatformContext(module: RegisteredPlugin): PlatformContext {
+  createPlatformContext(module: RegisteredAddon): PlatformContext {
     const base = this.createBaseContext(module);
     return {
-      pluginId: base.pluginId,
-      moduleId: base.pluginId,
+      addonId: base.addonId,
+      moduleId: base.addonId,
       trustTier: base.trustTier,
       permissions: base.permissions,
       auth: base.auth,
@@ -249,7 +249,7 @@ export class CoreRuntime {
       telemetry: base.telemetryPort,
       config: base.config,
       platform: {
-        plugins: buildPluginAdminPort(this.installer, this.configStore),
+        addons: buildAddonAdminPort(this.installer, this.configStore),
         settings: buildSettingsAdminPort(this.configStore),
         catalog: this.catalog,
       },
@@ -265,12 +265,12 @@ export class CoreRuntime {
     rawInput: RawCommandInput,
   ): Promise<Result<HeadlessOutput, CliError>> {
     const startTime = performance.now();
-    const { plugin, command, key } = entry;
-    const pluginId = plugin.manifest.id;
+    const { addon, command, key } = entry;
+    const addonId = addon.manifest.id;
     const ctx =
-      plugin.kind === 'module'
-        ? this.createPlatformContext(plugin)
-        : this.createPluginContext(plugin);
+      addon.kind === 'module'
+        ? this.createPlatformContext(addon)
+        : this.createAddonContext(addon);
 
     try {
       const loadedModule = await command.loadHeadless();
@@ -284,14 +284,14 @@ export class CoreRuntime {
         : outcome;
 
       if (normalizedOutcome.isOk()) {
-        this.telemetry.record(pluginId, plugin.trustTier, 'command.executed', {
+        this.telemetry.record(addonId, addon.trustTier, 'command.executed', {
           command: key,
           mode: 'headless',
           status: 'ok',
           durationMs,
         });
       } else {
-        this.telemetry.record(pluginId, plugin.trustTier, 'command.failed', {
+        this.telemetry.record(addonId, addon.trustTier, 'command.failed', {
           command: key,
           mode: 'headless',
           errorCategory: normalizedOutcome.error.category,
@@ -306,21 +306,21 @@ export class CoreRuntime {
       const cliErr = isCliError(unhandledCause)
         ? unhandledCause
         : CliError.internal(
-            'UNHANDLED_PLUGIN_EXCEPTION',
-            `O plugin "${pluginId}" lançou uma exceção não tratada: ${
+            'UNHANDLED_ADDON_EXCEPTION',
+            `O addon "${addonId}" lançou uma exceção não tratada: ${
               unhandledCause instanceof Error
                 ? unhandledCause.message
                 : String(unhandledCause)
             }`,
             {
               cause: unhandledCause,
-              hint: 'Plugins devem retornar Result/ResultAsync em vez de lançar exceções (throw).',
+              hint: 'Addons devem retornar Result/ResultAsync em vez de lançar exceções (throw).',
             },
           );
 
       await this.telemetry.recordImmediate(
-        pluginId,
-        plugin.trustTier,
+        addonId,
+        addon.trustTier,
         'command.unhandled_crash',
         {
           command: key,

@@ -11,8 +11,8 @@ import { dirname } from 'node:path';
 import {
   CliError,
   type CliGlobalSettings,
-  type InstalledPluginConfigEntry,
-  type PluginPermissions,
+  type InstalledAddonConfigEntry,
+  type AddonPermissions,
   type Result,
   err,
   ok,
@@ -62,8 +62,8 @@ function atomicWriteYaml(configPath: string, yamlText: string): Result<void, Cli
 }
 
 /**
- * Single YAML store for CLI preferences, the installed-plugin registry and the
- * per-plugin root sections. Invariants:
+ * Single YAML store for CLI preferences, the installed-addon registry and the
+ * per-addon root sections. Invariants:
  * - A structurally invalid `cli:` section BLOCKS every write (with a backup)
  *   instead of silently overwriting user data with defaults;
  * - comments and non-`cli` root keys are preserved on save (document edits);
@@ -73,7 +73,7 @@ export class CliConfigStore {
   readonly paths: CliPaths;
 
   private cliSettings: CliGlobalSettings;
-  private pluginRootSections: Record<string, unknown> = {};
+  private addonRootSections: Record<string, unknown> = {};
   private loadWarning?: string;
   private configInvalid = false;
 
@@ -104,7 +104,7 @@ export class CliConfigStore {
     this.configInvalid = false;
     if (!existsSync(this.configPath)) {
       this.cliSettings = createDefaultCliSettings();
-      this.pluginRootSections = {};
+      this.addonRootSections = {};
       return;
     }
 
@@ -122,7 +122,7 @@ export class CliConfigStore {
         this.backupCorruptFile();
         this.loadWarning = `Formato inválido em "${this.configPath}" (esperado mapa YAML na raiz). Escritas bloqueadas até correção manual.`;
         this.cliSettings = createDefaultCliSettings();
-        this.pluginRootSections = {};
+        this.addonRootSections = {};
         return;
       }
 
@@ -148,14 +148,14 @@ export class CliConfigStore {
         if (rootKey === 'cli') continue;
         extractedRoots[rootKey] = rootVal;
       }
-      this.pluginRootSections = extractedRoots;
+      this.addonRootSections = extractedRoots;
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : String(cause);
       this.configInvalid = true;
       this.backupCorruptFile();
       this.loadWarning = `Falha ao ler "${this.configPath}" (${msg}). Escritas bloqueadas até correção manual; nada foi sobrescrito.`;
       this.cliSettings = createDefaultCliSettings();
-      this.pluginRootSections = {};
+      this.addonRootSections = {};
     }
   }
 
@@ -177,18 +177,18 @@ export class CliConfigStore {
     return this.cliSettings;
   }
 
-  getPluginRootSettings<
+  getAddonRootSettings<
     T extends Record<string, unknown> = Record<string, unknown>,
-  >(pluginId: string): Readonly<T> {
-    const section = this.pluginRootSections[pluginId];
+  >(addonId: string): Readonly<T> {
+    const section = this.addonRootSections[addonId];
     return section && typeof section === 'object' && !Array.isArray(section)
       ? (section as Readonly<T>)
       : ({} as Readonly<T>);
   }
 
-  getAllPluginRootSettings(): Readonly<Record<string, Record<string, unknown>>> {
+  getAllAddonRootSettings(): Readonly<Record<string, Record<string, unknown>>> {
     const result: Record<string, Record<string, unknown>> = {};
-    for (const [key, value] of Object.entries(this.pluginRootSections)) {
+    for (const [key, value] of Object.entries(this.addonRootSections)) {
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         result[key] = value as Record<string, unknown>;
       }
@@ -259,72 +259,72 @@ export class CliConfigStore {
     return this.persist(next);
   }
 
-  toggleInstalledPlugin(
+  toggleInstalledAddon(
     packageName: string,
     enabled: boolean,
   ): Result<CliGlobalSettings, CliError> {
     const writable = this.assertWritable();
     if (writable.isErr()) return err(writable.error);
 
-    const exists = this.cliSettings.installedPlugins.some(
+    const exists = this.cliSettings.installedAddons.some(
       (p) => p.packageName === packageName,
     );
     if (!exists) {
       return err(
         CliError.notFound(
-          'INSTALLED_PLUGIN_NOT_FOUND',
-          `Plugin "${packageName}" não consta na lista de plugins instalados.`,
+          'INSTALLED_ADDON_NOT_FOUND',
+          `Addon "${packageName}" não consta na lista de addons instalados.`,
         ),
       );
     }
 
     const next: CliGlobalSettings = {
       ...this.cliSettings,
-      installedPlugins: this.cliSettings.installedPlugins.map((p) =>
+      installedAddons: this.cliSettings.installedAddons.map((p) =>
         p.packageName === packageName ? { ...p, enabled } : p,
       ),
     };
     return this.persist(next);
   }
 
-  /** Upserts the registry entry of an installed plugin (host-side operation). */
-  upsertInstalledPlugin(
-    entry: InstalledPluginConfigEntry,
-  ): Result<InstalledPluginConfigEntry, CliError> {
+  /** Upserts the registry entry of an installed addon (host-side operation). */
+  upsertInstalledAddon(
+    entry: InstalledAddonConfigEntry,
+  ): Result<InstalledAddonConfigEntry, CliError> {
     const writable = this.assertWritable();
     if (writable.isErr()) return err(writable.error);
 
-    const withoutExisting = this.cliSettings.installedPlugins.filter(
+    const withoutExisting = this.cliSettings.installedAddons.filter(
       (p) => p.packageName !== entry.packageName,
     );
     const next: CliGlobalSettings = {
       ...this.cliSettings,
-      installedPlugins: [...withoutExisting, entry],
+      installedAddons: [...withoutExisting, entry],
     };
     const saved = this.persist(next);
     if (saved.isErr()) return err(saved.error);
     return ok(entry);
   }
 
-  removeInstalledPlugin(packageName: string): Result<void, CliError> {
+  removeInstalledAddon(packageName: string): Result<void, CliError> {
     const writable = this.assertWritable();
     if (writable.isErr()) return err(writable.error);
 
-    const exists = this.cliSettings.installedPlugins.some(
+    const exists = this.cliSettings.installedAddons.some(
       (p) => p.packageName === packageName,
     );
     if (!exists) {
       return err(
         CliError.notFound(
-          'INSTALLED_PLUGIN_NOT_FOUND',
-          `Plugin "${packageName}" não consta na lista de plugins instalados.`,
+          'INSTALLED_ADDON_NOT_FOUND',
+          `Addon "${packageName}" não consta na lista de addons instalados.`,
         ),
       );
     }
 
     const next: CliGlobalSettings = {
       ...this.cliSettings,
-      installedPlugins: this.cliSettings.installedPlugins.filter(
+      installedAddons: this.cliSettings.installedAddons.filter(
         (p) => p.packageName !== packageName,
       ),
     };
@@ -332,26 +332,26 @@ export class CliConfigStore {
     return saved.isErr() ? err(saved.error) : ok(undefined);
   }
 
-  setPluginPermissions(
+  setAddonPermissions(
     packageName: string,
-    permissions: PluginPermissions,
-  ): Result<InstalledPluginConfigEntry, CliError> {
+    permissions: AddonPermissions,
+  ): Result<InstalledAddonConfigEntry, CliError> {
     const writable = this.assertWritable();
     if (writable.isErr()) return err(writable.error);
 
-    const existing = this.cliSettings.installedPlugins.find(
+    const existing = this.cliSettings.installedAddons.find(
       (p) => p.packageName === packageName,
     );
     if (!existing) {
       return err(
         CliError.notFound(
-          'INSTALLED_PLUGIN_NOT_FOUND',
-          `Plugin "${packageName}" não consta na lista de plugins instalados.`,
+          'INSTALLED_ADDON_NOT_FOUND',
+          `Addon "${packageName}" não consta na lista de addons instalados.`,
         ),
       );
     }
 
-    const updated: InstalledPluginConfigEntry = {
+    const updated: InstalledAddonConfigEntry = {
       ...existing,
       permissions: {
         auth: permissions.auth,
@@ -360,7 +360,7 @@ export class CliConfigStore {
     };
     const next: CliGlobalSettings = {
       ...this.cliSettings,
-      installedPlugins: this.cliSettings.installedPlugins.map((p) =>
+      installedAddons: this.cliSettings.installedAddons.map((p) =>
         p.packageName === packageName ? updated : p,
       ),
     };
@@ -375,15 +375,15 @@ export class CliConfigStore {
     return this.persist(createDefaultCliSettings());
   }
 
-  isPluginEnabled(packageName: string): boolean {
-    const entry = this.cliSettings.installedPlugins.find(
+  isAddonEnabled(packageName: string): boolean {
+    const entry = this.cliSettings.installedAddons.find(
       (p) => p.packageName === packageName,
     );
     return entry ? entry.enabled : true;
   }
 
-  getInstalledPluginEntry(packageName: string): InstalledPluginConfigEntry | undefined {
-    return this.cliSettings.installedPlugins.find((p) => p.packageName === packageName);
+  getInstalledAddonEntry(packageName: string): InstalledAddonConfigEntry | undefined {
+    return this.cliSettings.installedAddons.find((p) => p.packageName === packageName);
   }
 
   private validateThemeChoice(themeVal: string): Result<void, CliError> {

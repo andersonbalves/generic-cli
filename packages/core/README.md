@@ -1,6 +1,6 @@
 # `@generic-cli/core`
 
-Camada interna da plataforma **Generic CLI**, implementando autenticação, configuração persistente (`~/.generic-cli/config.yaml`), descoberta de temas (`~/.generic-cli/themes/*.yaml`), despacho híbrido de logs/telemetria (fila em background com `Worker Thread` vs envio imediato) e registro/governança de plugins.
+Camada interna da plataforma **Generic CLI**, implementando autenticação, configuração persistente (`~/.generic-cli/config.yaml`), descoberta de temas (`~/.generic-cli/themes/*.yaml`), despacho híbrido de logs/telemetria (fila em background com `Worker Thread` vs envio imediato) e registro/governança de addons.
 
 ## Estrutura de Diretórios
 
@@ -12,7 +12,7 @@ src/
 ├── outbox/          # OutboxDispatcher, sanitização PII em node:worker_threads e flush imediato
 ├── telemetry/       # TelemetryCollector (track em fila vs trackImmediate crítico)
 ├── logging/         # StructuredLogger (debug/info/warn/error em fila vs critical imediato)
-├── plugins/         # PluginRegistry, matriz apiVersion, adaptador v1->v2 e loader externo
+├── addons/         # AddonRegistry, matriz apiVersion, adaptador v1->v2 e loader externo
 ├── runtime/         # CoreRuntime e Host Safety Net para comandos headless
 └── __tests__/       # Testes de unidade e integração dos serviços core
 ```

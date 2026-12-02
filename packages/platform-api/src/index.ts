@@ -1,5 +1,5 @@
 export * from './contracts/catalog.js';
-export * from './contracts/plugin-admin-port.js';
+export * from './contracts/addon-admin-port.js';
 export * from './contracts/settings-admin-port.js';
 export * from './contracts/platform-context.js';
 export * from './contracts/platform-module-manifest.js';
@@ -13,9 +13,9 @@ export type {
   ExecutionEnv,
   GrantedPermissions,
   HeadlessOutput,
-  InstalledPluginConfigEntry,
+  InstalledAddonConfigEntry,
   OptionDescriptor,
-  PluginPermissions,
+  AddonPermissions,
   PublicCliSettings,
   RawCommandInput,
   Result,

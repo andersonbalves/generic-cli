@@ -1,12 +1,12 @@
 import type { AuthSession } from '../contracts/auth-port.js';
 import type {
   CliGlobalSettings,
-  InstalledPluginConfigEntry,
+  InstalledAddonConfigEntry,
   PublicCliSettings,
   TrustTier,
 } from '../contracts/config-port.js';
-import type { PluginContext } from '../contracts/plugin-context.js';
-import type { GrantedPermissions } from '../contracts/plugin-permissions.js';
+import type { AddonContext } from '../contracts/addon-context.js';
+import type { GrantedPermissions } from '../contracts/addon-permissions.js';
 import type { TelemetryAttributes } from '../contracts/telemetry-port.js';
 import { CliError } from '../errors/cli-error.js';
 import { err, errAsync, ok, okAsync } from '../fp/result.js';
@@ -25,28 +25,28 @@ export interface CapturedTelemetry {
 }
 
 export interface TestContextOptions {
-  readonly pluginId?: string;
+  readonly addonId?: string;
   readonly trustTier?: TrustTier;
   readonly authenticated?: boolean;
   readonly session?: AuthSession;
   /**
-   * Environment variables visible to the plugin. By default every key here is
+   * Environment variables visible to the addon. By default every key here is
    * also granted; pass `grantedPermissions` to simulate a restricted grant.
    */
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly cliSettings?: Partial<CliGlobalSettings>;
-  readonly pluginSettings?: Readonly<Record<string, unknown>>;
-  /** Simulates restricted grants so plugins can test their denied paths. */
+  readonly addonSettings?: Readonly<Record<string, unknown>>;
+  /** Simulates restricted grants so addons can test their denied paths. */
   readonly grantedPermissions?: Partial<GrantedPermissions>;
 }
 
-export interface TestPluginContext extends PluginContext {
+export interface TestAddonContext extends AddonContext {
   readonly capturedLogs: CapturedLog[];
   readonly capturedTelemetry: CapturedTelemetry[];
 }
 
-export function createTestContext(options: TestContextOptions = {}): TestPluginContext {
+export function createTestContext(options: TestContextOptions = {}): TestAddonContext {
   const capturedLogs: CapturedLog[] = [];
   const capturedTelemetry: CapturedTelemetry[] = [];
   const trustTier = options.trustTier ?? 'official';
@@ -60,17 +60,17 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
   const defaultSession: AuthSession = options.session ?? {
     userId: 'usr_test_01',
     userName: 'dev.tester',
-    scopes: ['skills:read', 'skills:write', 'plugins:manage'],
+    scopes: ['skills:read', 'skills:write', 'addons:manage'],
   };
 
-  const installedPlugins: readonly InstalledPluginConfigEntry[] = [
-    ...(options.cliSettings?.installedPlugins ?? []),
+  const installedAddons: readonly InstalledAddonConfigEntry[] = [
+    ...(options.cliSettings?.installedAddons ?? []),
   ];
 
   const publicSettings: PublicCliSettings = {
     theme: options.cliSettings?.theme ?? 'dark',
-    allowPluginInstall: options.cliSettings?.allowPluginInstall ?? true,
-    allowCommunityPlugins: options.cliSettings?.allowCommunityPlugins ?? true,
+    allowAddonInstall: options.cliSettings?.allowAddonInstall ?? true,
+    allowCommunityAddons: options.cliSettings?.allowCommunityAddons ?? true,
     telemetryEnabled: options.cliSettings?.telemetryEnabled ?? true,
     showFarewell: options.cliSettings?.showFarewell ?? true,
   };
@@ -79,7 +79,7 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
     errAsync(
       CliError.auth(
         'CAPABILITY_DENIED',
-        `O plugin não tem a capacidade "auth" concedida neste ambiente.`,
+        `O addon não tem a capacidade "auth" concedida neste ambiente.`,
         {
           hint: 'Declare "permissions.auth" no manifesto e obtenha a concessão do usuário.',
         },
@@ -87,7 +87,7 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
     );
 
   return {
-    pluginId: options.pluginId ?? '@test/mock-plugin',
+    addonId: options.addonId ?? '@test/mock-addon',
     trustTier,
     permissions: granted,
     capturedLogs,
@@ -118,7 +118,7 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
           fetch: () =>
             errAsync(
               CliError.internal('FETCH_NOT_IMPLEMENTED_IN_TEST_CONTEXT', 'HTTP em nome do usuário não está disponível no contexto de teste.', {
-                hint: 'Injete um stub de AuthPort ou teste apenas a lógica local do plugin.',
+                hint: 'Injete um stub de AuthPort ou teste apenas a lógica local do addon.',
               }),
             ),
         }
@@ -155,11 +155,11 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
         granted.env.includes(key) ? options.env?.[key] : undefined,
       getCwd: () => options.cwd ?? '/tmp/test-workspace',
       getCliSettings: () => publicSettings,
-      getPluginSettings: <T extends Record<string, unknown>>() =>
-        (options.pluginSettings ?? {}) as Readonly<T>,
+      getAddonSettings: <T extends Record<string, unknown>>() =>
+        (options.addonSettings ?? {}) as Readonly<T>,
     },
   };
 }
 
-// `err` is re-exported for test-authoring convenience in plugin repos.
+// `err` is re-exported for test-authoring convenience in addon repos.
 export { err };

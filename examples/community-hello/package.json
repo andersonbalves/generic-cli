@@ -1,7 +1,7 @@
 {
-  "name": "@community/plugin-hello",
+  "name": "@community/addon-hello",
   "version": "0.5.0",
-  "description": "Simulated external community plugin using deprecated apiVersion 1 to demonstrate Polyrepo & adapter governance",
+  "description": "Simulated external community addon using deprecated apiVersion 1 to demonstrate Polyrepo & adapter governance",
   "type": "module",
   "files": ["dist"],
   "exports": {

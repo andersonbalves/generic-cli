@@ -1,6 +1,6 @@
 # `@generic-cli/platform-api`
 
-Contratos **privilegiados internos** para PlatformModules da Generic CLI (`packages/modules/*`). Não faz parte do SDK público de plugins: um plugin de domínio nunca deve depender deste pacote.
+Contratos **privilegiados internos** para PlatformModules da Generic CLI (`packages/modules/*`). Não faz parte do SDK público de addons: um addon de domínio nunca deve depender deste pacote.
 
 ## Estrutura de Diretórios
 
@@ -8,13 +8,13 @@ Contratos **privilegiados internos** para PlatformModules da Generic CLI (`packa
 src/
 ├── contracts/
 │   ├── catalog.ts                   # CatalogEntry (vitrine oficial / whitelist)
-│   ├── plugin-admin-port.ts         # Install/Uninstall/Update/List/Permissões
+│   ├── addon-admin-port.ts         # Install/Uninstall/Update/List/Permissões
 │   ├── settings-admin-port.ts       # Preferências globais (visão completa)
-│   ├── platform-context.ts          # PlatformContext (estende PluginContext)
+│   ├── platform-context.ts          # PlatformContext (estende AddonContext)
 │   └── platform-module-manifest.ts  # Manifesto de módulo + definePlatformModule
 └── __tests__/
 ```
 
 ## Responsabilidade
 
-Dar aos módulos que acompanham a CLI (ex.: `plugin-manager`, `config-manager`) acesso às APIs de administração da plataforma — instalação de plugins, registro, permissões e configurações globais — enquanto plugins comuns recebem apenas o `PluginContext` restrito de `@generic-cli/api`.
+Dar aos módulos que acompanham a CLI (ex.: `addon-manager`, `config-manager`) acesso às APIs de administração da plataforma — instalação de addons, registro, permissões e configurações globais — enquanto addons comuns recebem apenas o `AddonContext` restrito de `@generic-cli/api`.

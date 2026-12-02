@@ -26,13 +26,13 @@ type AlphanumericChar =
   | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 
 /**
- * Compile-time safe shortcut keys available for plugins to bind custom actions
+ * Compile-time safe shortcut keys available for addons to bind custom actions
  * and display automatically in the global TUI footer (`KeyHintBar`).
  */
-export type PluginShortcutKey = Exclude<AlphanumericChar, ReservedPlatformKey>;
+export type AddonShortcutKey = Exclude<AlphanumericChar, ReservedPlatformKey>;
 
-export interface PluginShortcutBinding {
-  readonly key: PluginShortcutKey;
+export interface AddonShortcutBinding {
+  readonly key: AddonShortcutKey;
   readonly action: string;
   readonly handler: () => void;
 }

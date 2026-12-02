@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   CliError,
   CURRENT_API_VERSION,
-  type PluginShortcutBinding,
+  type AddonShortcutBinding,
   type StandardSchemaV1,
   err,
   ok,
@@ -51,7 +51,7 @@ describe('@generic-cli/api domain contracts', () => {
 
   it('exposes the auth broker and env allow-list per granted permissions', async () => {
     const granted = createTestContext({
-      pluginId: '@test/granted',
+      addonId: '@test/granted',
       env: { ACME_API_URL: 'https://api.acme.internal', OTHER_SECRET: 'x' },
     });
 
@@ -63,7 +63,7 @@ describe('@generic-cli/api domain contracts', () => {
     assert.equal(granted.config.getEnv('ACME_API_URL'), 'https://api.acme.internal');
     assert.equal(granted.config.getEnv('OTHER_SECRET'), 'x');
     assert.equal(granted.config.getCliSettings().showFarewell, true);
-    assert.equal('installedPlugins' in granted.config.getCliSettings(), false);
+    assert.equal('installedAddons' in granted.config.getCliSettings(), false);
 
     const outcome = await granted.auth.withSession((session) =>
       okAsync(session.userName),
@@ -74,7 +74,7 @@ describe('@generic-cli/api domain contracts', () => {
 
   it('denies auth and env capabilities when not granted', async () => {
     const denied = createTestContext({
-      pluginId: '@test/denied',
+      addonId: '@test/denied',
       trustTier: 'community',
       env: { ACME_API_URL: 'https://api.acme.internal' },
       grantedPermissions: { auth: false, env: [] },
@@ -89,7 +89,7 @@ describe('@generic-cli/api domain contracts', () => {
     assert.equal(denied.config.getEnv('ACME_API_URL'), undefined);
     assert.deepEqual(denied.permissions, { auth: false, env: [] });
 
-    const shortcut: PluginShortcutBinding = {
+    const shortcut: AddonShortcutBinding = {
       key: 's',
       action: 'Alternar escopo',
       handler: () => {},

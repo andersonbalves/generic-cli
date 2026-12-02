@@ -5,8 +5,8 @@ import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   CURRENT_API_VERSION,
-  type LegacyPluginManifestV1,
-  type PluginManifest,
+  type LegacyAddonManifestV1,
+  type AddonManifest,
   ok,
 } from '@generic-cli/api';
 import { CliConfigStore, CoreRuntime, loadThemeWithFallback } from '../index.js';
@@ -24,7 +24,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
     assert.match(invalidRes.fallbackWarning ?? '', /Tema YAML inválido/);
   });
 
-  it('persists ~/.generic-cli/config.yaml, discovers ~/.generic-cli/themes/*.yaml, and preserves plugin roots', () => {
+  it('persists ~/.generic-cli/config.yaml, discovers ~/.generic-cli/themes/*.yaml, and preserves addon roots', () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'generic-cli-home-'));
     try {
       const themesDir = join(tempHome, 'themes');
@@ -41,7 +41,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
         [
           'cli:',
           '  theme: dark',
-          '"@generic-cli/plugin-skills":',
+          '"@generic-cli/addon-skills":',
           '  defaultScope: global',
           '',
         ].join('\n'),
@@ -50,7 +50,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
 
       const store = new CliConfigStore({ homeDir: tempHome });
       assert.equal(
-        store.getPluginRootSettings('@generic-cli/plugin-skills')['defaultScope'],
+        store.getAddonRootSettings('@generic-cli/addon-skills')['defaultScope'],
         'global',
       );
 
@@ -60,7 +60,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
       const reloaded = new CliConfigStore({ homeDir: tempHome });
       assert.equal(reloaded.getCliSettings().theme, 'nord-custom');
       assert.equal(
-        reloaded.getPluginRootSettings('@generic-cli/plugin-skills')['defaultScope'],
+        reloaded.getAddonRootSettings('@generic-cli/addon-skills')['defaultScope'],
         'global',
       );
     } finally {
@@ -73,13 +73,13 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
     try {
       const runtime = new CoreRuntime({ homeDir: tempHome });
 
-      runtime.telemetry.record('@generic-cli/plugin-skills', 'official', 'skill.bg_test', {
+      runtime.telemetry.record('@generic-cli/addon-skills', 'official', 'skill.bg_test', {
         secretLeak: 'tok_super_secret_token_999',
       });
       await runtime.telemetry.recordImmediate(
-        '@generic-cli/plugin-manager',
+        '@generic-cli/addon-manager',
         'official',
-        'plugin.critical_audit',
+        'addon.critical_audit',
         { token: 'ghp_1234567890abcdef' },
       );
 
@@ -103,14 +103,14 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
     }
   });
 
-  it('adapts deprecated apiVersion 1 plugins and isolates rogue plugin crashes via Host Safety Net', async () => {
+  it('adapts deprecated apiVersion 1 addons and isolates rogue addon crashes via Host Safety Net', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'generic-cli-safety-'));
     try {
       const runtime = new CoreRuntime({ homeDir: tempHome });
 
-      const legacyV1: LegacyPluginManifestV1 = {
-        id: '@community/legacy-plugin',
-        name: 'Legacy Plugin',
+      const legacyV1: LegacyAddonManifestV1 = {
+        id: '@community/legacy-addon',
+        name: 'Legacy Addon',
         version: '0.1.0',
         apiVersion: 1,
         description: 'Legacy v1 manifest',
@@ -126,7 +126,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
       const regV1 = runtime.registry.register(legacyV1);
       assert.equal(regV1.isOk(), true);
 
-      const rogueManifest: PluginManifest = {
+      const rogueManifest: AddonManifest = {
         id: '@foo/rogue',
         name: 'Rogue',
         version: '1.0.0',
@@ -139,7 +139,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
             summary: 'Explodes',
             loadHeadless: async () => ({
               execute: () => {
-                throw new Error('Unexpected null pointer inside rogue plugin');
+                throw new Error('Unexpected null pointer inside rogue addon');
               },
             }),
           },
@@ -154,7 +154,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
 
       assert.equal(result.isErr(), true);
       if (result.isErr()) {
-        assert.equal(result.error.code, 'UNHANDLED_PLUGIN_EXCEPTION');
+        assert.equal(result.error.code, 'UNHANDLED_ADDON_EXCEPTION');
       }
     } finally {
       rmSync(tempHome, { recursive: true, force: true });

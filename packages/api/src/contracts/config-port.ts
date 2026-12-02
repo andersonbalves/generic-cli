@@ -3,21 +3,21 @@ import type { Result } from '../fp/result.js';
 
 /**
  * Trust tiers. `builtin` and `official` are decided by the host (official
- * catalog + install origin); a plugin can never declare its own tier.
+ * catalog + install origin); a addon can never declare its own tier.
  */
 export type TrustTier = 'builtin' | 'official' | 'community';
 
-/** Where an installed plugin came from. */
-export type PluginOrigin = 'registry' | 'tarball' | 'local';
+/** Where an installed addon came from. */
+export type AddonOrigin = 'registry' | 'tarball' | 'local';
 
-export interface InstalledPluginConfigEntry {
+export interface InstalledAddonConfigEntry {
   readonly packageName: string;
   /** Never trusted from disk alone — recomputed at boot. Kept for display. */
   readonly trustTier: TrustTier;
   readonly enabled: boolean;
   readonly installedAt: string;
   readonly version?: string;
-  readonly origin?: PluginOrigin;
+  readonly origin?: AddonOrigin;
   /** Install spec (name@version) or resolved registry URL / tarball sha512, from the lockfile. */
   readonly source?: string;
   /** Grant confirmed by the user (or automatic for builtins/officials). */
@@ -28,25 +28,25 @@ export interface InstalledPluginConfigEntry {
 }
 
 /**
- * Global preferences visible to every plugin (public view — no installed
- * plugins list, no trust configuration).
+ * Global preferences visible to every addon (public view — no installed
+ * addons list, no trust configuration).
  */
 export interface PublicCliSettings {
   readonly theme: string;
-  readonly allowPluginInstall: boolean;
-  readonly allowCommunityPlugins: boolean;
+  readonly allowAddonInstall: boolean;
+  readonly allowCommunityAddons: boolean;
   readonly telemetryEnabled: boolean;
   readonly showFarewell: boolean;
 }
 
 /** Full settings, only for the host and privileged platform modules. */
 export interface CliGlobalSettings extends PublicCliSettings {
-  /** Registry hosts allowed to certify `official` plugins (empty = any registry). */
+  /** Registry hosts allowed to certify `official` addons (empty = any registry). */
   readonly trustedRegistries: readonly string[];
-  readonly installedPlugins: readonly InstalledPluginConfigEntry[];
+  readonly installedAddons: readonly InstalledAddonConfigEntry[];
 }
 
-export interface PluginConfigFieldDescriptor {
+export interface AddonConfigFieldDescriptor {
   readonly key: string;
   readonly type: 'string' | 'number' | 'boolean' | 'enum';
   readonly description: string;
@@ -64,9 +64,9 @@ export interface ConfigPort {
   getCwd(): string;
   getCliSettings(): PublicCliSettings;
   /**
-   * Reads the plugin's own root section in `~/.generic-cli/config.yaml` (where YAML root key === pluginId).
+   * Reads the addon's own root section in `~/.generic-cli/config.yaml` (where YAML root key === addonId).
    */
-  getPluginSettings<
+  getAddonSettings<
     T extends Record<string, unknown> = Record<string, unknown>,
   >(): Readonly<T>;
 }

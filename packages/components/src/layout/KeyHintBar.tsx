@@ -16,7 +16,7 @@ export interface KeyHintBarProps {
 }
 
 /**
- * Global footer displaying platform keybindings + dynamically registered plugin shortcuts,
+ * Global footer displaying platform keybindings + dynamically registered addon shortcuts,
  * adapting the `[Esc]` hint automatically between canceling an active action, going back, or exiting.
  */
 export function KeyHintBar({
@@ -25,7 +25,7 @@ export function KeyHintBar({
 }: KeyHintBarProps): React.ReactElement {
   const { theme } = useTheme();
   const { getEffectiveShortcuts, activeActionLabel, canNavigateBack } = useKeymap();
-  const activePluginShortcuts = getEffectiveShortcuts();
+  const activeAddonShortcuts = getEffectiveShortcuts();
 
   const escAction = activeActionLabel
     ? `Cancelar (${activeActionLabel})`
@@ -35,7 +35,7 @@ export function KeyHintBar({
 
   const mergedHints: KeyHint[] = [
     ...hints,
-    ...activePluginShortcuts.map((s) => ({
+    ...activeAddonShortcuts.map((s) => ({
       keyLabel: s.key,
       action: s.action,
     })),

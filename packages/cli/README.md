@@ -2,17 +2,17 @@
 
 Host executável (`generic-cli`) e *Composition Root* da plataforma, unindo **CommanderJS** (árvore unificada de comandos *headless* e `--help`) ao motor TUI **Ink / React 19** carregado estritamente sob demanda (*lazy loading*).
 
-O host não conhece plugins: descobre extensões pelo **catálogo oficial** e pelo **plugin home** (`~/.generic-cli/plugins/`, projeto npm gerenciado pela CLI — veja [PLUGIN_DISTRIBUTION](../../docs/PLUGIN_DISTRIBUTION.md)). Comandos nativos não existem aqui; `config` é um PlatformModule (`@generic-cli/config-manager`).
+O host não conhece addons: descobre extensões pelo **catálogo oficial** e pelo **addon home** (`~/.generic-cli/addons/`, projeto npm gerenciado pela CLI — veja [ADDON_DISTRIBUTION](../../docs/ADDON_DISTRIBUTION.md)). Comandos nativos não existem aqui; `config` é um PlatformModule (`@generic-cli/config-manager`).
 
 ## Estrutura de Diretórios
 
 ```text
 src/
 ├── bin.ts                   # Entrypoint executável Node.js (#!/usr/bin/env node)
-├── plugins/
+├── addons/
 │   └── official-catalog.ts  # Catálogo único oficial (whitelist + marketplace + built-ins)
 ├── builtin/
-│   └── load-builtins.ts     # Resolução lazy dos módulos/plugins que acompanham a CLI
+│   └── load-builtins.ts     # Resolução lazy dos módulos/addons que acompanham a CLI
 ├── commander/
 │   ├── build-program.ts     # Montagem da árvore Commander a partir dos manifestos leves (Estágio 1) + árvore no --help
 │   ├── headless-formatter.ts# Formatação de tabelas ASCII, mensagens, JSON e CliError
@@ -22,7 +22,7 @@ src/
 │   └── views/
 │       ├── RootShellView.tsx         # Menu TUI raiz (`generic-cli` sem argumentos)
 │       ├── GroupSelectorView.tsx     # Seletor TUI de grupos governados (ex.: `generic-cli install`)
-│       └── CommandHostContainer.tsx  # Isolamento de views de plugins sob PluginErrorBoundary
+│       └── CommandHostContainer.tsx  # Isolamento de views de addons sob AddonErrorBoundary
 └── __tests__/               # Testes de integração ponta a ponta (incl. ciclo de vida npm real)
 ```
 

@@ -1,9 +1,9 @@
-import type { GrantedPermissions, PluginOrigin, PluginPermissions, TrustTier } from '@generic-cli/api';
+import type { GrantedPermissions, AddonOrigin, AddonPermissions, TrustTier } from '@generic-cli/api';
 
 export interface CapabilityPolicyInput {
   readonly trustTier: TrustTier;
-  readonly origin?: PluginOrigin;
-  readonly declared?: PluginPermissions | undefined;
+  readonly origin?: AddonOrigin;
+  readonly declared?: AddonPermissions | undefined;
   /** Grant recorded at install time (user confirmation). */
   readonly grant?: { readonly auth?: boolean; readonly env?: readonly string[] } | undefined;
 }

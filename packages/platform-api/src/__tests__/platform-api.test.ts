@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createTestContext } from '@generic-cli/api/testing';
-import type { PluginContext } from '@generic-cli/api';
+import type { AddonContext } from '@generic-cli/api';
 import {
   type CatalogEntry,
   type PlatformContext,
@@ -11,17 +11,17 @@ import {
 describe('@generic-cli/platform-api privileged contracts', () => {
   it('defines a platform module manifest and attaches privileged ports to a context', () => {
     const module = definePlatformModule({
-      id: '@generic-cli/plugin-manager',
-      name: 'CLI Plugin Platform Manager',
+      id: '@generic-cli/addon-manager',
+      name: 'CLI Addon Platform Manager',
       version: '1.0.0',
       apiVersion: 3,
-      description: 'Gerencia cli-plugins',
+      description: 'Gerencia addons',
       commands: [],
     });
     assert.equal(module.apiVersion, 3);
 
     const entry: CatalogEntry = {
-      packageName: '@generic-cli/plugin-skills',
+      packageName: '@generic-cli/addon-skills',
       label: 'SkillFlow',
       category: 'SkillFlow',
       builtin: true,
@@ -29,21 +29,21 @@ describe('@generic-cli/platform-api privileged contracts', () => {
     };
     assert.equal(entry.builtin, true);
 
-    // PlatformContext extends PluginContext structurally: any plugin context is a
+    // PlatformContext extends AddonContext structurally: any addon context is a
     // valid base; module code adds `moduleId` + the privileged `platform` ports.
-    const base = createTestContext({ pluginId: '@generic-cli/plugin-manager' });
-    const platformCtx: PluginContext = base; // upcast must typecheck
+    const base = createTestContext({ addonId: '@generic-cli/addon-manager' });
+    const platformCtx: AddonContext = base; // upcast must typecheck
     const full: PlatformContext = {
       ...base,
-      moduleId: base.pluginId,
+      moduleId: base.addonId,
       platform: {
-        plugins: {} as PlatformContext['platform']['plugins'],
+        addons: {} as PlatformContext['platform']['addons'],
         settings: {} as PlatformContext['platform']['settings'],
         catalog: [entry],
       },
     };
-    assert.equal(full.moduleId, full.pluginId);
+    assert.equal(full.moduleId, full.addonId);
     assert.equal(full.platform.catalog[0]?.packageName, entry.packageName);
-    assert.equal(platformCtx.pluginId, '@generic-cli/plugin-manager');
+    assert.equal(platformCtx.addonId, '@generic-cli/addon-manager');
   });
 });

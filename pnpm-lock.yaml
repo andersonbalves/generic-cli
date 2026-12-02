@@ -15,6 +15,31 @@ importers:
         specifier: ^7.0.0
         version: 7.0.2
 
+  addons/skills:
+    dependencies:
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+    devDependencies:
+      '@generic-cli/api':
+        specifier: workspace:^
+        version: link:../../packages/api
+      '@generic-cli/components':
+        specifier: workspace:^
+        version: link:../../packages/components
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      typescript:
+        specifier: ^7.0.0
+        version: 7.0.2
+
   examples/community-hello:
     devDependencies:
       '@generic-cli/api':
@@ -48,6 +73,12 @@ importers:
 
   packages/cli:
     dependencies:
+      '@generic-cli/addon-manager':
+        specifier: workspace:^
+        version: link:../modules/addon-manager
+      '@generic-cli/addon-skills':
+        specifier: workspace:^
+        version: link:../../addons/skills
       '@generic-cli/api':
         specifier: workspace:^
         version: link:../api
@@ -63,12 +94,6 @@ importers:
       '@generic-cli/platform-api':
         specifier: workspace:^
         version: link:../platform-api
-      '@generic-cli/plugin-manager':
-        specifier: workspace:^
-        version: link:../modules/plugin-manager
-      '@generic-cli/plugin-skills':
-        specifier: workspace:^
-        version: link:../../plugins/skills
       commander:
         specifier: ^14.0.0
         version: 14.0.3
@@ -130,7 +155,7 @@ importers:
         specifier: ^7.0.0
         version: 7.0.2
 
-  packages/modules/config-manager:
+  packages/modules/addon-manager:
     dependencies:
       '@generic-cli/platform-api':
         specifier: workspace:^
@@ -158,7 +183,7 @@ importers:
         specifier: ^7.0.0
         version: 7.0.2
 
-  packages/modules/plugin-manager:
+  packages/modules/config-manager:
     dependencies:
       '@generic-cli/platform-api':
         specifier: workspace:^
@@ -195,31 +220,6 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
-      typescript:
-        specifier: ^7.0.0
-        version: 7.0.2
-
-  plugins/skills:
-    dependencies:
-      zod:
-        specifier: ^4.0.0
-        version: 4.6.7
-    devDependencies:
-      '@generic-cli/api':
-        specifier: workspace:^
-        version: link:../../packages/api
-      '@generic-cli/components':
-        specifier: workspace:^
-        version: link:../../packages/components
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.4
-      '@types/react':
-        specifier: ^19.0.0
-        version: 19.3.3
-      react:
-        specifier: ^19.0.0
-        version: 19.3.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2

@@ -9,7 +9,7 @@ import {
 } from '@generic-cli/api';
 
 /**
- * Auth broker. The credential stays inside the host: plugins see the session
+ * Auth broker. The credential stays inside the host: addons see the session
  * identity or make HTTP calls with the header injected here.
  * (Corporate PKCE lands later; this shape is final.)
  */
@@ -21,7 +21,7 @@ export function createAuthService(env: NodeJS.ProcessEnv = process.env): AuthPor
     return {
       userId: 'usr_local_dev',
       userName: env['USER'] ?? 'developer',
-      scopes: ['skills:read', 'skills:write', 'plugins:manage'],
+      scopes: ['skills:read', 'skills:write', 'addons:manage'],
     };
   };
 

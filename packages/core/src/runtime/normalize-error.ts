@@ -3,8 +3,8 @@ import { CliError, type CliErrorCategory, ERROR_EXIT_CODES, isCliError } from '@
 const VALID_CATEGORIES = new Set<string>(Object.keys(ERROR_EXIT_CODES));
 
 /**
- * Host safety net for *returned* errors: a plugin must return `CliError`, but a
- * buggy (or hostile) plugin can return any duck-typed object. Invalid
+ * Host safety net for *returned* errors: a addon must return `CliError`, but a
+ * buggy (or hostile) addon can return any duck-typed object. Invalid
  * categories must never map to exit 0.
  */
 export function normalizeCliError(value: unknown): CliError {
@@ -27,10 +27,10 @@ export function normalizeCliError(value: unknown): CliError {
         : String(value);
 
   return CliError.internal(
-    'INVALID_PLUGIN_ERROR',
-    `O plugin devolveu um erro fora do contrato CliError: ${message}`,
+    'INVALID_ADDON_ERROR',
+    `O addon devolveu um erro fora do contrato CliError: ${message}`,
     {
-      hint: 'Plugins devem retornar CliError (category válida) em vez de objetos arbitrários.',
+      hint: 'Addons devem retornar CliError (category válida) em vez de objetos arbitrários.',
       cause: value,
     },
   );

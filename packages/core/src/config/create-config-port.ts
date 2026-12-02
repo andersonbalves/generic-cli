@@ -1,20 +1,20 @@
 import type {
   ConfigPort,
   GrantedPermissions,
-  PluginOrigin,
+  AddonOrigin,
   TrustTier,
 } from '@generic-cli/api';
 import type { CliConfigStore } from './cli-config-store.js';
 
 export interface ConfigPortAuditHooks {
-  /** Emitted (at most once per key) when the plugin reads a non-granted env var. */
+  /** Emitted (at most once per key) when the addon reads a non-granted env var. */
   readonly onEnvDenied?: (key: string) => void;
 }
 
 export function createConfigPort(options: {
-  readonly pluginId: string;
+  readonly addonId: string;
   readonly trustTier: TrustTier;
-  readonly origin?: PluginOrigin;
+  readonly origin?: AddonOrigin;
   readonly grantedPermissions: GrantedPermissions;
   readonly configStore: CliConfigStore;
   readonly env?: NodeJS.ProcessEnv;
@@ -38,18 +38,18 @@ export function createConfigPort(options: {
       return env[key];
     },
     getCwd: () => cwd,
-    // Public view: no installedPlugins, no trustedRegistries.
+    // Public view: no installedAddons, no trustedRegistries.
     getCliSettings: () => {
       const full = options.configStore.getCliSettings();
       return {
         theme: full.theme,
-        allowPluginInstall: full.allowPluginInstall,
-        allowCommunityPlugins: full.allowCommunityPlugins,
+        allowAddonInstall: full.allowAddonInstall,
+        allowCommunityAddons: full.allowCommunityAddons,
         telemetryEnabled: full.telemetryEnabled,
         showFarewell: full.showFarewell,
       };
     },
-    getPluginSettings: <T extends Record<string, unknown>>() =>
-      options.configStore.getPluginRootSettings<T>(options.pluginId),
+    getAddonSettings: <T extends Record<string, unknown>>() =>
+      options.configStore.getAddonRootSettings<T>(options.addonId),
   };
 }

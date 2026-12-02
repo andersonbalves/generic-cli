@@ -5,7 +5,7 @@ flowchart LR
   subgraph Host["Camada Plataforma (packages/)"]
     cli["@generic-cli/cli\n(Commander + TUI Views + Farewell)"]
     core["@generic-cli/core\n(Config YAML, Themes, Outbox Worker, Registry)"]
-    pm["@generic-cli/plugin-manager\n(init/install/list cli-plugin)"]
+    pm["@generic-cli/addon-manager\n(init/install/list addon)"]
   end
 
   subgraph Public["Camada Publica (SDK Estavel - packages/)"]
@@ -13,12 +13,12 @@ flowchart LR
     components["@generic-cli/components\n(Design System Ink + KeymapProvider)"]
   end
 
-  subgraph Plugins["Camada de Plugins de Dominio (plugins/ & NPM)"]
+  subgraph Addons["Camada de Addons de Dominio (addons/ & NPM)"]
     subgraph Official["Oficiais (Whitelist @generic-cli/*)"]
-      skills["@generic-cli/plugin-skills\n(install/list skill)"]
+      skills["@generic-cli/addon-skills\n(install/list skill)"]
     end
-    subgraph Community["Modulos NPM Externos (~/.generic-cli/plugins)"]
-      hello["@community/plugin-hello\n(Trust: Community | apiVersion: 1)"]
+    subgraph Community["Modulos NPM Externos (~/.generic-cli/addons)"]
+      hello["@community/addon-hello\n(Trust: Community | apiVersion: 1)"]
     end
   end
 
@@ -26,12 +26,12 @@ flowchart LR
   cli -->|"carrega modulo padrao"| pm
   cli -->|"monta arvore de manifestos"| api
   cli -.->|"lazy import() TUI"| components
-  core -.->|"implementa PluginContext"| api
+  core -.->|"implementa AddonContext"| api
   components -->|"usa tokens e tipos de tecla"| api
   pm -.->|"implementa e inspeciona versoes"| api
   pm -->|"usa UI e Wizard"| components
 
-  cli -.->|"lazy import() sob demanda"| Plugins
+  cli -.->|"lazy import() sob demanda"| Addons
 
   skills -.->|"implementa e usa"| api
   skills -->|"usa UI e atalhos"| components
