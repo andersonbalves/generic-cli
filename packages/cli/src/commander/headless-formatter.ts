@@ -1,4 +1,4 @@
-import type { CliError, HeadlessOutput, TablePresentation } from '@generic-cli/api';
+import { computeColumnWidths, type CliError, type HeadlessOutput, type TablePresentation } from '@generic-cli/api';
 
 export interface OutputStreams {
   readonly stdout: (text: string) => void;
@@ -11,13 +11,7 @@ export const DEFAULT_STREAMS: OutputStreams = {
 };
 
 function renderAsciiTable(table: TablePresentation): string {
-  const widths = table.columns.map((col) => {
-    const maxCell = table.rows.reduce((max, row) => {
-      const val = String(row[col.key] ?? '');
-      return Math.max(max, val.length);
-    }, col.header.length);
-    return maxCell + 2;
-  });
+  const widths = computeColumnWidths(table);
 
   const headerLine = table.columns
     .map((col, idx) => col.header.padEnd(widths[idx] ?? col.header.length))

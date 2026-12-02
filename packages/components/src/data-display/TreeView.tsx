@@ -1,7 +1,8 @@
-import { useInput } from 'ink';
 import React, { useMemo, useState } from 'react';
+import { clampIndex, computeViewportWindow } from '../inputs/viewport-window.js';
 import { Row } from '../layout/Row.js';
 import { Stack } from '../layout/Stack.js';
+import { useKeyboard } from '../runtime/ink-hooks.js';
 import { Badge, type IntentVariant } from './Badge.js';
 import { Text } from './Text.js';
 
@@ -27,11 +28,13 @@ export interface TreeViewProps<TValue> {
   readonly defaultExpandedIds?: readonly string[];
   readonly onSelectNode?: (node: TreeNode<TValue>) => void;
   readonly isActive?: boolean;
+  /** Maximum visible rows in the sliding viewport window (default: 12). */
+  readonly maxVisible?: number;
 }
 
 /**
  * Hierarchical TreeView adhering to platform reserved key standards:
- * - `↑ / ↓`: Move cursor across visible tree nodes
+ * - `↑ / ↓`: Move cursor across visible tree nodes (windowed)
  * - `Space`: Expand / collapse current node if it has children
  * - `Enter`: Trigger `onSelectNode` on current node
  */
@@ -40,6 +43,7 @@ export function TreeView<TValue>({
   defaultExpandedIds = [],
   onSelectNode,
   isActive = true,
+  maxVisible = 12,
 }: TreeViewProps<TValue>): React.ReactElement {
   const [expandedSet, setExpandedSet] = useState<ReadonlySet<string>>(
     () => new Set(defaultExpandedIds),
@@ -62,7 +66,12 @@ export function TreeView<TValue>({
     return acc;
   }, [nodes, expandedSet]);
 
-  useInput(
+  const safeIndex = clampIndex(cursorIndex, flattened.length);
+  if (safeIndex !== cursorIndex) {
+    setCursorIndex(safeIndex);
+  }
+
+  useKeyboard(
     (input, key) => {
       if (flattened.length === 0) return;
 
@@ -71,7 +80,7 @@ export function TreeView<TValue>({
       } else if (key.downArrow) {
         setCursorIndex((prev) => (prev < flattened.length - 1 ? prev + 1 : 0));
       } else if (input === ' ') {
-        const current = flattened[cursorIndex];
+        const current = flattened[safeIndex];
         if (current?.hasChildren) {
           setExpandedSet((prev) => {
             const next = new Set(prev);
@@ -84,7 +93,7 @@ export function TreeView<TValue>({
           });
         }
       } else if (key.return) {
-        const current = flattened[cursorIndex];
+        const current = flattened[safeIndex];
         if (current) {
           onSelectNode?.(current.node);
         }
@@ -93,10 +102,18 @@ export function TreeView<TValue>({
     { isActive },
   );
 
+  const window = computeViewportWindow(flattened.length, safeIndex, maxVisible);
+  const visibleNodes = flattened.slice(window.start, window.end);
+
   return (
     <Stack gap={0}>
-      {flattened.map((entry, idx) => {
-        const focused = idx === cursorIndex;
+      {window.above > 0 ? (
+        <Text color="fg.muted">  ↑ {window.above} mais acima</Text>
+      ) : null}
+
+      {visibleNodes.map((entry, relIdx) => {
+        const idx = window.start + relIdx;
+        const focused = idx === safeIndex;
         const indent = '  '.repeat(entry.depth);
         const branchGlyph = entry.hasChildren ? (entry.expanded ? '▾' : '▸') : '•';
 
@@ -122,6 +139,10 @@ export function TreeView<TValue>({
           </Row>
         );
       })}
+
+      {window.below > 0 ? (
+        <Text color="fg.muted">  ↓ {window.below} mais abaixo</Text>
+      ) : null}
     </Stack>
   );
 }

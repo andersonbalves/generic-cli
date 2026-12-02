@@ -1,10 +1,12 @@
 {
   "name": "@generic-cli/core",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Platform core services: auth, telemetry, YAML theme validation, and plugin registry",
+  "description": "Platform core services: auth, telemetry, YAML theme validation, and addon registry",
   "type": "module",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -17,11 +19,15 @@
   },
   "dependencies": {
     "@generic-cli/api": "workspace:^",
+    "@generic-cli/platform-api": "workspace:^",
     "yaml": "^2.7.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

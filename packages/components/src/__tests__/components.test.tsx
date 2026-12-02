@@ -9,19 +9,23 @@ import {
   KeymapProvider,
   MultiSelectList,
   Panel,
-  PluginErrorBoundary,
+  AddonErrorBoundary,
+  SelectList,
+  TextInput,
   ThemeProvider,
   TreeView,
+  clampIndex,
+  computeViewportWindow,
   renderTuiToString,
-  usePluginShortcuts,
+  useAddonShortcuts,
 } from '../index.js';
 
-function BrokenPluginView(): React.ReactElement {
-  throw new Error('Simulated React render crash inside plugin');
+function BrokenAddonView(): React.ReactElement {
+  throw new Error('Simulated React render crash inside addon');
 }
 
-function PluginViewWithCustomShortcuts(): React.ReactElement {
-  usePluginShortcuts([
+function AddonViewWithCustomShortcuts(): React.ReactElement {
+  useAddonShortcuts([
     { key: 's', action: 'Mudar Escopo', handler: () => {} },
     { key: 'r', action: 'Recarregar', handler: () => {} },
   ]);
@@ -41,7 +45,7 @@ function PluginViewWithCustomShortcuts(): React.ReactElement {
           {
             id: 'official',
             label: 'Marketplace Oficial',
-            children: [{ id: 'skills', label: '@generic-cli/plugin-skills' }],
+            children: [{ id: 'skills', label: '@generic-cli/addon-skills' }],
           },
         ]}
       />
@@ -51,11 +55,11 @@ function PluginViewWithCustomShortcuts(): React.ReactElement {
 }
 
 describe('@generic-cli/components modular Design System & Keymap', () => {
-  it('renders MultiSelectList, TreeView, FarewellBanner, and dynamic plugin shortcuts in KeyHintBar', () => {
+  it('renders MultiSelectList, TreeView, FarewellBanner, and dynamic addon shortcuts in KeyHintBar', () => {
     const output = renderTuiToString(
       <ThemeProvider initialTheme={BUILT_IN_THEMES['catppuccin']}>
         <KeymapProvider>
-          <PluginViewWithCustomShortcuts />
+          <AddonViewWithCustomShortcuts />
           <FarewellBanner cliName="Generic CLI" />
         </KeymapProvider>
       </ThemeProvider>,
@@ -69,27 +73,107 @@ describe('@generic-cli/components modular Design System & Keymap', () => {
     assert.match(output, /Sessão encerrada com sucesso/);
   });
 
-  it('renders DataTable and isolates render crashes via PluginErrorBoundary', () => {
-    let capturedPluginId = '';
+  it('renders DataTable and isolates render crashes via AddonErrorBoundary', () => {
+    let capturedAddonId = '';
     const output = renderTuiToString(
       <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
         <DataTable
           columns={[{ key: 'name', header: 'Skill' }]}
           rows={[{ name: 'cve-guardian' }]}
         />
-        <PluginErrorBoundary
-          pluginId="@broken/plugin"
+        <AddonErrorBoundary
+          addonId="@broken/addon"
           onError={(id) => {
-            capturedPluginId = id;
+            capturedAddonId = id;
           }}
         >
-          <BrokenPluginView />
-        </PluginErrorBoundary>
+          <BrokenAddonView />
+        </AddonErrorBoundary>
       </ThemeProvider>,
     );
 
-    assert.equal(capturedPluginId, '@broken/plugin');
+    assert.equal(capturedAddonId, '@broken/addon');
     assert.match(output, /cve-guardian/);
-    assert.match(output, /Falha inesperada isolada no plugin "@broken\/plugin"/);
+    assert.match(output, /Falha inesperada isolada no addon "@broken\/addon"/);
+  });
+
+  it('merges addon shortcuts from multiple owners without overwriting and restricts [q] to root', () => {
+    function OwnerA(): React.ReactElement {
+      useAddonShortcuts([{ key: 'a', action: 'Ação A', handler: () => {} }]);
+      return <></>;
+    }
+    function OwnerB(): React.ReactElement {
+      useAddonShortcuts([{ key: 'b', action: 'Ação B', handler: () => {} }]);
+      return <></>;
+    }
+
+    const rootOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider allowQuitShortcut>
+          <OwnerA />
+          <OwnerB />
+          <KeyHintBar />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(rootOut, /\[a\] Ação A/);
+    assert.match(rootOut, /\[b\] Ação B/);
+    assert.match(rootOut, /\[q\] Sair/);
+
+    const subOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider allowQuitShortcut={false}>
+          <KeyHintBar />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.doesNotMatch(subOut, /\[q\] Sair/);
+  });
+
+  it('gives built-in presets precedence over custom themes with the same name', () => {
+    const customDark = {
+      ...BUILT_IN_THEMES['dracula']!,
+      name: 'dark',
+    };
+    const out = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']} customThemes={[customDark]}>
+        <KeyHintBar />
+      </ThemeProvider>,
+    );
+    assert.match(out, /Tema:\s*dark/);
+  });
+
+  it('windows long SelectList views, shows group headers, and masks secret TextInput values', () => {
+    const win = computeViewportWindow(20, 0, 5);
+    assert.deepEqual(win, { start: 0, end: 5, above: 0, below: 15 });
+    assert.equal(clampIndex(99, 3), 2);
+    assert.equal(clampIndex(-2, 3), 0);
+
+    const manyItems = Array.from({ length: 12 }, (_, idx) => ({
+      id: `item-${idx}`,
+      label: `Comando ${idx}`,
+      group: idx < 6 ? 'Grupo A' : 'Grupo B',
+      value: idx,
+    }));
+
+    const listOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider>
+          <SelectList items={manyItems} maxVisible={5} searchable onSelect={() => {}} />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(listOut, /▸ Grupo A/);
+    assert.match(listOut, /↓ 7 mais abaixo/);
+
+    const secretOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider>
+          <TextInput label="API Key" value="super-secret" secret onChange={() => {}} />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(secretOut, /••••••••••••/);
+    assert.doesNotMatch(secretOut, /super-secret/);
   });
 });

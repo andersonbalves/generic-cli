@@ -1,9 +1,11 @@
 {
-  "name": "@community/plugin-hello",
-  "version": "0.5.0",
-  "description": "Simulated external community plugin using deprecated apiVersion 1 to demonstrate Polyrepo & adapter governance",
+  "name": "@community/addon-hello",
+  "version": "0.1.0",
+  "description": "Simulated external community addon using deprecated apiVersion 1 to demonstrate Polyrepo & adapter governance",
   "type": "module",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -21,5 +23,8 @@
     "@generic-cli/api": "workspace:^",
     "@types/node": "^24.0.0",
     "typescript": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

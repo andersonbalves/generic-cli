@@ -1,4 +1,9 @@
 packages:
-  - "packages/*"
-  - "plugins/*"
-  - "examples/*"
+  - 'packages/*'
+  - 'packages/modules/*'
+  - 'addons/*'
+  - 'examples/*'
+
+# pnpm >= 11: aprovação explícita de build scripts (lefthook instala os hooks Git).
+allowBuilds:
+  lefthook: true

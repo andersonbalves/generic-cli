@@ -1,19 +1,19 @@
 # `@generic-cli/api`
 
-SDK público de contratos, primitivos funcionais e utilitários de teste para desenvolvimento de plugins da **Generic CLI** em modelo InnerSource / Polyrepo.
+SDK público de contratos, primitivos funcionais e utilitários de teste para desenvolvimento de addons da **Generic CLI** em modelo InnerSource / Polyrepo.
 
 ## Responsabilidade
 
-Fornecer contratos estáveis e tipados entre a plataforma (`core`/`cli`) e os plugins, sem acoplar autores de plugins a bibliotecas de CLI (`commander`) ou TUI (`ink`/`react`).
+Fornecer contratos estáveis e tipados entre a plataforma (`core`/`cli`) e os addons, sem acoplar autores de addons a bibliotecas de CLI (`commander`) ou TUI (`ink`/`react`).
 
 ## Estrutura de Diretórios
 
 ```text
 src/
-├── contracts/       # Interfaces de PluginManifest, CommandDefinition, PluginContext e Ports
+├── contracts/       # Interfaces de AddonManifest, CommandDefinition, AddonContext e Ports
 ├── errors/          # CliError imutável e tabela de códigos de saída POSIX
 ├── fp/              # Fachada funcional (Result, ResultAsync, safeTry, match) e parseSchema (StandardSchemaV1)
-├── keyboard/        # Tipos de teclas reservadas da plataforma vs atalhos livres para plugins
+├── keyboard/        # Tipos de teclas reservadas da plataforma vs atalhos livres para addons
 ├── theme/           # Tipos da Paleta Primitiva e SemanticColorToken
 ├── testing/         # Harness público createTestContext() exportado em @generic-cli/api/testing
 └── __tests__/       # Testes unitários do contrato
@@ -25,7 +25,7 @@ src/
 import * as z from 'zod';
 import {
   CURRENT_API_VERSION,
-  definePlugin,
+  defineAddon,
   defineCommand,
   safeTry,
   ok,
@@ -34,12 +34,12 @@ import {
 
 const InputSchema = z.object({ name: z.string().min(1) });
 
-export const manifest = definePlugin({
-  id: '@meu-time/meu-plugin',
-  name: 'Meu Plugin',
+export const manifest = defineAddon({
+  id: '@meu-time/meu-addon',
+  name: 'Meu Addon',
   version: '1.0.0',
   apiVersion: CURRENT_API_VERSION,
-  description: 'Exemplo de plugin desacoplado',
+  description: 'Exemplo de addon desacoplado',
   commands: [
     defineCommand({
       path: ['meu-comando'],

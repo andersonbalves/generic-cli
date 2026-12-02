@@ -1,0 +1,4 @@
+{
+  "*.{ts,tsx}": ["oxlint --config .oxlintrc.json --quiet", "prettier --write"],
+  "*.{md,yaml,yml,json}": ["prettier --write"]
+}

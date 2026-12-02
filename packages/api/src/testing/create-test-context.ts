@@ -1,13 +1,14 @@
 import type { AuthSession } from '../contracts/auth-port.js';
 import type {
   CliGlobalSettings,
-  InstalledPluginConfigEntry,
+  PublicCliSettings,
   TrustTier,
 } from '../contracts/config-port.js';
-import type { PluginContext } from '../contracts/plugin-context.js';
+import type { AddonContext } from '../contracts/addon-context.js';
+import type { GrantedPermissions } from '../contracts/addon-permissions.js';
 import type { TelemetryAttributes } from '../contracts/telemetry-port.js';
 import { CliError } from '../errors/cli-error.js';
-import { err, errAsync, ok, okAsync } from '../fp/result.js';
+import { err, errAsync, okAsync } from '../fp/result.js';
 
 export interface CapturedLog {
   readonly level: 'debug' | 'info' | 'warn' | 'error' | 'critical';
@@ -23,63 +24,127 @@ export interface CapturedTelemetry {
 }
 
 export interface TestContextOptions {
-  readonly pluginId?: string;
+  readonly addonId?: string;
   readonly trustTier?: TrustTier;
   readonly authenticated?: boolean;
   readonly session?: AuthSession;
+  /**
+   * Environment variables visible to the addon. By default every key here is
+   * also granted; pass `grantedPermissions` to simulate a restricted grant.
+   */
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly cliSettings?: Partial<CliGlobalSettings>;
-  readonly pluginSettings?: Readonly<Record<string, unknown>>;
+  readonly addonSettings?: Readonly<Record<string, unknown>>;
+  /** Simulates restricted grants so addons can test their denied paths. */
+  readonly grantedPermissions?: Partial<GrantedPermissions>;
 }
 
-export interface TestPluginContext extends PluginContext {
+export interface TestAddonContext extends AddonContext {
   readonly capturedLogs: CapturedLog[];
   readonly capturedTelemetry: CapturedTelemetry[];
 }
 
-export function createTestContext(options: TestContextOptions = {}): TestPluginContext {
+export function createTestContext(options: TestContextOptions = {}): TestAddonContext {
   const capturedLogs: CapturedLog[] = [];
   const capturedTelemetry: CapturedTelemetry[] = [];
   const trustTier = options.trustTier ?? 'official';
+
+  const granted: GrantedPermissions = {
+    auth: options.grantedPermissions?.auth ?? true,
+    env: options.grantedPermissions?.env ?? Object.keys(options.env ?? {}),
+  };
 
   const authenticated = options.authenticated ?? true;
   const defaultSession: AuthSession = options.session ?? {
     userId: 'usr_test_01',
     userName: 'dev.tester',
-    token: 'tok_mock_test_123',
-    scopes: ['skills:read', 'skills:write', 'plugins:manage'],
+    scopes: ['skills:read', 'skills:write', 'addons:manage'],
   };
 
-  let installedPlugins: InstalledPluginConfigEntry[] = [
-    ...(options.cliSettings?.installedPlugins ?? []),
-  ];
-
-  const getCliSettings = (): CliGlobalSettings => ({
+  const publicSettings: PublicCliSettings = {
     theme: options.cliSettings?.theme ?? 'dark',
-    allowPluginInstall: options.cliSettings?.allowPluginInstall ?? true,
-    allowCommunityPlugins: options.cliSettings?.allowCommunityPlugins ?? true,
+    allowAddonInstall: options.cliSettings?.allowAddonInstall ?? true,
+    allowCommunityAddons: options.cliSettings?.allowCommunityAddons ?? true,
     telemetryEnabled: options.cliSettings?.telemetryEnabled ?? true,
     showFarewell: options.cliSettings?.showFarewell ?? true,
-    installedPlugins,
-  });
+  };
+
+  const capabilityDenied = () =>
+    errAsync(
+      CliError.auth(
+        'CAPABILITY_DENIED',
+        `O addon não tem a capacidade "auth" concedida neste ambiente.`,
+        {
+          hint: 'Declare "permissions.auth" no manifesto e obtenha a concessão do usuário.',
+        },
+      ),
+    );
 
   return {
-    pluginId: options.pluginId ?? '@test/mock-plugin',
+    addonId: options.addonId ?? '@test/mock-addon',
     trustTier,
+    permissions: granted,
     capturedLogs,
     capturedTelemetry,
-    auth: {
-      getSession: () => okAsync(authenticated ? defaultSession : null),
-      requireSession: () =>
-        authenticated
-          ? okAsync(defaultSession)
-          : errAsync(
-              CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
-                hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+    auth: granted.auth
+      ? {
+          getSession: () => okAsync(authenticated ? defaultSession : null),
+          requireSession: (reqOptions) => {
+            if (!authenticated) {
+              return errAsync(
+                CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
+                  hint: 'Defina GENERIC_CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                }),
+              );
+            }
+            const missing = (reqOptions?.scopes ?? []).filter(
+              (scope) => !defaultSession.scopes.includes(scope),
+            );
+            if (missing.length > 0) {
+              return errAsync(
+                CliError.auth(
+                  'INSUFFICIENT_SCOPES',
+                  `Sessão sem escopos obrigatórios: ${missing.join(', ')}.`,
+                ),
+              );
+            }
+            return okAsync(defaultSession);
+          },
+          withSession: (fn, reqOptions) => {
+            if (!authenticated) {
+              return errAsync(
+                CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
+                  hint: 'Defina GENERIC_CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                }),
+              );
+            }
+            const missing = (reqOptions?.scopes ?? []).filter(
+              (scope) => !defaultSession.scopes.includes(scope),
+            );
+            if (missing.length > 0) {
+              return errAsync(
+                CliError.auth(
+                  'INSUFFICIENT_SCOPES',
+                  `Sessão sem escopos obrigatórios: ${missing.join(', ')}.`,
+                ),
+              );
+            }
+            return fn(defaultSession);
+          },
+          fetch: () =>
+            errAsync(
+              CliError.internal('FETCH_NOT_IMPLEMENTED_IN_TEST_CONTEXT', 'HTTP em nome do usuário não está disponível no contexto de teste.', {
+                hint: 'Injete um stub de AuthPort ou teste apenas a lógica local do addon.',
               }),
             ),
-    },
+        }
+      : {
+          getSession: capabilityDenied,
+          requireSession: capabilityDenied,
+          withSession: () => capabilityDenied(),
+          fetch: () => capabilityDenied(),
+        },
     logger: {
       debug: (message, meta) =>
         capturedLogs.push({ level: 'debug', delivery: 'queued', message, meta }),
@@ -103,32 +168,15 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
       },
     },
     config: {
-      getEnv: (key) => options.env?.[key],
+      getEnv: (key) =>
+        granted.env.includes(key) ? options.env?.[key] : undefined,
       getCwd: () => options.cwd ?? '/tmp/test-workspace',
-      getCliSettings,
-      recordPluginInstallation: (entry) => {
-        if (trustTier !== 'official') {
-          return err(
-            CliError.auth(
-              'INSUFFICIENT_TRUST_TIER',
-              'Apenas plugins oficiais podem alterar a lista de plugins instalados.',
-            ),
-          );
-        }
-        const record: InstalledPluginConfigEntry = {
-          packageName: entry.packageName,
-          trustTier: entry.trustTier,
-          enabled: true,
-          installedAt: new Date().toISOString(),
-        };
-        installedPlugins = [
-          ...installedPlugins.filter((p) => p.packageName !== entry.packageName),
-          record,
-        ];
-        return ok(record);
-      },
-      getPluginSettings: <T extends Record<string, unknown>>() =>
-        (options.pluginSettings ?? {}) as Readonly<T>,
+      getCliSettings: () => publicSettings,
+      getAddonSettings: <T extends Record<string, unknown>>() =>
+        (options.addonSettings ?? {}) as Readonly<T>,
     },
   };
 }
+
+// `err` is re-exported for test-authoring convenience in addon repos.
+export { err };

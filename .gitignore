@@ -160,3 +160,9 @@ vite.config.ts.timestamp-*
 .DS_Store
 .vscode/
 *:Zone.Identifier
+
+# Local working notes (architecture vision, backlogs) — not versioned
+.notes/
+
+# Agent tooling artifacts (session plans, transcripts) — not versioned
+.zcode/

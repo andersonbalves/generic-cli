@@ -7,8 +7,10 @@ import {
   useKeymap,
 } from '@generic-cli/components';
 import type { CoreRuntime, ResolvedCommandEntry } from '@generic-cli/core';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CommandHostContainer } from './CommandHostContainer.js';
+
+const EMPTY_RAW_INPUT = { args: {}, options: {} } as const;
 
 export function GroupSelectorView({
   runtime,
@@ -32,12 +34,14 @@ export function GroupSelectorView({
     });
   }, [chosenEntry, pushBackHandler]);
 
+  const stableRawInput = useMemo(() => EMPTY_RAW_INPUT, []);
+
   if (chosenEntry) {
     return (
       <CommandHostContainer
         runtime={runtime}
         entry={chosenEntry}
-        rawInput={{ args: {}, options: {} }}
+        rawInput={stableRawInput}
         onComplete={onDone}
       />
     );
@@ -49,7 +53,7 @@ export function GroupSelectorView({
     <Stack gap={1} paddingY={1}>
       <Panel
         title={`Subcomandos disponíveis para "${groupName}"`}
-        subtitle="Árvore mesclada de múltiplos plugins"
+        subtitle="Árvore mesclada de múltiplos addons"
         borderColor="border.focus"
       >
         <Text color="fg.secondary">
@@ -61,8 +65,8 @@ export function GroupSelectorView({
             return {
               id: entry.key,
               label: `${groupName} ${subPath}`,
-              badge: entry.plugin.manifest.id,
-              badgeVariant: entry.plugin.trustTier === 'official' ? 'brand' : 'warning',
+              badge: entry.addon.manifest.id,
+              badgeVariant: entry.addon.trustTier === 'official' ? 'brand' : 'warning',
               description: entry.command.summary,
               value: entry,
             };

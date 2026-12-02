@@ -1,0 +1,42 @@
+{
+  "name": "@generic-cli/config-manager",
+  "version": "0.3.0",
+  "description": "Official platform module for CLI configuration (~/.generic-cli/config.yaml, themes, addon registry and permissions)",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@generic-cli/platform-api": "workspace:^",
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "@generic-cli/api": "^1.0.0",
+    "@generic-cli/components": "^1.0.0",
+    "react": ">=19.0.0"
+  },
+  "devDependencies": {
+    "@generic-cli/api": "workspace:^",
+    "@generic-cli/components": "workspace:^",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

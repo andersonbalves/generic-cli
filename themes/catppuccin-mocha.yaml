@@ -2,15 +2,15 @@
 name: catppuccin-mocha-custom
 mode: dark
 palette:
-  base: "#1e1e2e"
-  surface: "#313244"
-  overlay: "#45475a"
-  text: "#cdd6f4"
-  subtext: "#a6adc8"
-  muted: "#6c7086"
-  brand: "#cba6f7"
-  blue: "#89b4fa"
-  cyan: "#89dceb"
-  green: "#a6e3a1"
-  yellow: "#f9e2af"
-  red: "#f38ba8"
+  base: '#1e1e2e'
+  surface: '#313244'
+  overlay: '#45475a'
+  text: '#cdd6f4'
+  subtext: '#a6adc8'
+  muted: '#6c7086'
+  brand: '#cba6f7'
+  blue: '#89b4fa'
+  cyan: '#89dceb'
+  green: '#a6e3a1'
+  yellow: '#f9e2af'
+  red: '#f38ba8'

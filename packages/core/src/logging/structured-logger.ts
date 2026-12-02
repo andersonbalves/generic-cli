@@ -7,15 +7,15 @@ import {
 import type { OutboxDispatcher } from '../outbox/outbox-dispatcher.js';
 
 export class StructuredLogger implements LoggerPort {
-  private readonly pluginId: string;
+  private readonly addonId: string;
   private readonly verbose: boolean;
   private readonly outbox?: OutboxDispatcher;
 
   constructor(
-    pluginId: string,
+    addonId: string,
     options?: { readonly verbose?: boolean; readonly outbox?: OutboxDispatcher },
   ) {
-    this.pluginId = pluginId;
+    this.addonId = addonId;
     this.verbose = options?.verbose ?? false;
     this.outbox = options?.outbox;
   }
@@ -51,7 +51,7 @@ export class StructuredLogger implements LoggerPort {
       timestamp: new Date().toISOString(),
       channel: 'log',
       delivery: 'immediate',
-      pluginId: this.pluginId,
+      addonId: this.addonId,
       payload: { level: 'CRITICAL', message, meta: meta ?? {} },
     });
   }
@@ -65,7 +65,7 @@ export class StructuredLogger implements LoggerPort {
       timestamp: new Date().toISOString(),
       channel: 'log',
       delivery: 'queued',
-      pluginId: this.pluginId,
+      addonId: this.addonId,
       payload: { level, message, meta: meta ?? {} },
     });
   }
@@ -76,6 +76,6 @@ export class StructuredLogger implements LoggerPort {
     meta?: Readonly<Record<string, unknown>>,
   ): void {
     const suffix = meta ? ` ${JSON.stringify(meta)}` : '';
-    process.stderr.write(`[${level}] [${this.pluginId}] ${message}${suffix}\n`);
+    process.stderr.write(`[${level}] [${this.addonId}] ${message}${suffix}\n`);
   }
 }
