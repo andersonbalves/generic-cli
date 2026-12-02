@@ -55,14 +55,19 @@ Projetada para viver em repositórios públicos, **100% cega a `core` e `cli`**:
   - `src/themes/`: Descoberta automática de temas do usuário em `~/.generic-cli/themes/*.yaml` com fallback seguro para `dark`.
   - `src/outbox/`, `src/telemetry/`, `src/logging/`: `OutboxDispatcher` híbrido + sanitização de segredos em `node:worker_threads`.
   - `src/plugins/` e `src/runtime/`: `PluginRegistry`, matriz de `apiVersion` (`v2` ativa, `v1` depreciada via `v1ToV2Adapter`), loader externo (`CLI_DEV_PLUGINS`) e `CoreRuntime` com *Host Safety Net*.
-- **`@generic-cli/plugin-manager`** (`packages/plugin-manager` — módulo padrão embutido da plataforma):
-  - Opera exclusivamente sobre o substantivo **`cli-plugin`** (`init cli-plugin`, `install cli-plugin`, `list cli-plugin`), deixando o termo `plugin` livre para plugins de domínio de negócio (como plugins de agentes de IA).
-  - **Marketplace Oficial (`install cli-plugin`, `list cli-plugin`):** Vitrine dedicada a `cli-plugins` oficiais opcionais (`@generic-cli/*`), separada da entrada de módulos NPM não-oficiais (via `<packageName> --trust` ou atalho `[n]` na TUI).
-  - **Gerador de Scaffold (`init cli-plugin`):** Comando interativo (Wizard TUI em 6 etapas) e *headless* que inspeciona em tempo de execução o `CURRENT_API_VERSION` e os `package.json` instalados da plataforma para gerar novos repositórios de plugins sempre aderentes ao contrato vigente.
-- **`@generic-cli/cli`** (`packages/cli`):
+- **`@generic-cli/platform-api`** (`packages/platform-api` — contrato interno privilegiado):
+  - `PlatformContext` (estende `PluginContext`), `PluginAdminPort` (install/uninstall/update/list/permissões), `SettingsAdminPort` e `CatalogEntry`. Consumo exclusivo de PlatformModules; plugins de domínio nunca o importam.
+- **`@generic-cli/plugin-manager`** (`packages/modules/plugin-manager` — PlatformModule):
+  - Opera sobre o substantivo **`cli-plugin`** (`init`, `install`, `uninstall`, `update`, `list` + `cli-plugin`), deixando o termo `plugin` livre para plugins de domínio.
+  - **Instalação real via npm:** o plugin home (`~/.generic-cli/plugins/`) é um projeto npm gerenciado pela CLI (lockfile com `resolved` + `integrity`); origens aceitas: registry e `.tgz` local — specs git/URL são rejeitadas. Veja [PLUGIN_DISTRIBUTION.md](./PLUGIN_DISTRIBUTION.md).
+  - **Gerador de Scaffold (`init cli-plugin`):** Wizard TUI ou *headless* com introspecção de `CURRENT_API_VERSION` e versões reais do SDK; gera `commandPrefix` quando o comando está fora dos grupos governados.
+- **`@generic-cli/config-manager`** (`packages/modules/config-manager` — PlatformModule):
+  - Dono da raiz reservada `config` (`show`, `get`, `set`, `plugin-enable/disable`, `plugin-permissions`, `reset`), com concessão/revogação de capacidades por plugin.
+- **`@generic-cli/cli`** (`packages/cli` — Host sem domínio):
+  - `src/plugins/official-catalog.ts`: catálogo único oficial (whitelist + vitrine + built-ins); confiança calculada pelo `name` do pacote + origem + lockfile, nunca pelo manifesto.
+  - `src/builtin/load-builtins.ts`: resolução lazy dos módulos/plugins built-in (zero imports estáticos de extensões).
   - `src/commander/`: Construtor da árvore Commander sobre manifestos leves, formatador *headless* e `farewell-printer.ts`.
-  - `src/commands/config/`: Grupo nativo `config` (`show`, `get`, `set`, `plugin-enable`, `plugin-disable`, `reset`).
-  - `src/tui/`: `tui-launcher.tsx` (carregado apenas sob demanda) e views isoladas em `src/tui/views/` (`RootShellView`, `GroupSelectorView`, `ConfigManagerView`, `CommandHostContainer`).
+  - `src/tui/`: `tui-launcher.tsx` (carregado apenas sob demanda) e views isoladas em `src/tui/views/` (`RootShellView`, `GroupSelectorView`, `CommandHostContainer`).
 
 ### 3.3. Camada de Plugins de Domínio (`plugins/` e Externos)
 - **`@generic-cli/plugin-skills`** (`plugins/skills`): Plugin oficial de domínio gerenciando skills de agentes de IA (`install skill` com `<MultiSelectList>` e cancelamento `Esc`, `list skill` com `<TreeView>` expansível via `Space`).
@@ -348,9 +353,11 @@ Embora a execução JavaScript no Node.js ocorra em uma thread principal, `Logge
 
 ## 8. Governança de Plugins e Scaffolder Auto-Alinhado (`init cli-plugin`)
 
-### 8.1. Marketplace Oficial vs Módulos NPM Não-Oficiais
-- **Marketplace Oficial (`trustTier: 'official'`):** Exibe apenas plugins oficiais homologados (`@generic-cli/*`), sinalizando quais já vieram pré-instalados e quais estão disponíveis para instalação imediata.
-- **Módulos NPM Externos (`trustTier: 'community'`):** Configurados informando explicitamente o nome do módulo NPM (`generic-cli install plugin @escopo/pacote --trust` ou atalho `[n]` na TUI), respeitando as travas `cli.allowPluginInstall` e `cli.allowCommunityPlugins`.
+### 8.1. Confiança, Catálogo Único e Permissões
+- **Catálogo Oficial (whitelist):** `OFFICIAL_CATALOG` na CLI é a fonte única de "plugin oficial" (whitelist de confiança + vitrine do marketplace + lista de built-ins). O match é pelo `name` do `package.json` instalado — o `id` do manifesto não concede nada.
+- **Níveis e origem:** `builtin` | `official` | `community` × origem `registry` | `tarball` | `local`. `official` exige catálogo + registry com host em `cli.trustedRegistries`.
+- **Permissões (apiVersion 3):** plugins declaram `permissions` (`auth`, `env` allow-list) no manifesto; a concessão é confirmada pelo usuário no install (`--trust`/TUI) e gravada no registro; portas negadas devolvem `CAPABILITY_DENIED` com trilha de auditoria. Origem `tarball` nunca recebe `auth`.
+- **Instalação:** `install cli-plugin` instala de verdade via npm no plugin home (`--ignore-scripts --legacy-peer-deps`); specs git/URL são rejeitadas. Detalhes em [PLUGIN_DISTRIBUTION.md](./PLUGIN_DISTRIBUTION.md).
 
 ### 8.2. Scaffolder Resiliente a Mudanças (`generic-cli init cli-plugin`)
 Para evitar que o gerador de plugins fique defasado conforme a CLI evolui:

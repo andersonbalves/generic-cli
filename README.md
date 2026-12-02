@@ -3,8 +3,9 @@
 POC de uma arquitetura de CLI modularizada em **Node.js 26 LTS** + **TypeScript 7 (`tsc` nativo em Go)** combinando **CommanderJS** (*headless* + `--help` unificado) e **Ink 8 / React 19** (Design System TUI com Design Tokens, gerenciamento centralizado de teclas e *lazy loading*).
 
 - Arquitetura detalhada: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- Distribuição de plugins via npm: [docs/PLUGIN_DISTRIBUTION.md](./docs/PLUGIN_DISTRIBUTION.md)
 - Diagrama Mermaid: [docs/CLI_STRUCTURE.mmd](./docs/CLI_STRUCTURE.mmd)
-- Diretrizes para agentes de IA: [AGENTS.md](./AGENTS.md) (e `AGENTS.md` dedicado dentro de cada pacote NPM)
+- Diretrizes para agentes de IA: [AGENTS.md](AGENTS.md) (e `AGENTS.md` dedicado dentro de cada pacote NPM)
 
 ---
 
@@ -12,12 +13,14 @@ POC de uma arquitetura de CLI modularizada em **Node.js 26 LTS** + **TypeScript 
 
 | Projeto | Pacote | Camada | Documentação |
 | :--- | :--- | :--- | :--- |
-| `packages/api` | `@generic-cli/api` | SDK Público (Contratos, `Result`, `StandardSchemaV1`, Teclas, Testing) | [README](./packages/api/README.md) • [AGENTS](./packages/api/AGENTS.md) |
+| `packages/api` | `@generic-cli/api` | SDK Público (Contratos `apiVersion 3`, `Result`, `StandardSchemaV1`, Permissões, Testing) | [README](./packages/api/README.md) • [AGENTS](./packages/api/AGENTS.md) |
 | `packages/components` | `@generic-cli/components` | SDK Público TUI (`KeymapProvider`, `MultiSelect`, `TreeView`, Tokens) | [README](./packages/components/README.md) • [AGENTS](./packages/components/AGENTS.md) |
-| `packages/core` | `@generic-cli/core` | Plataforma (`ConfigStore`, Temas YAML, `Outbox` + `Worker`, `PluginRegistry`) | [README](./packages/core/README.md) • [AGENTS](./packages/core/AGENTS.md) |
-| `packages/plugin-manager` | `@generic-cli/plugin-manager` | Módulo Padrão da Plataforma (`init/install/list cli-plugin`, Marketplace & NPM) | [README](./packages/plugin-manager/README.md) • [AGENTS](./packages/plugin-manager/AGENTS.md) |
-| `packages/cli` | `@generic-cli/cli` | Executável Host (Commander + Roteador TUI + Splash de Despedida) | [README](./packages/cli/README.md) • [AGENTS](./packages/cli/AGENTS.md) |
-| `plugins/skills` | `@generic-cli/plugin-skills` | Plugin de Domínio (`install/list skill`, `TreeView`, atalhos `[s]`/`[a]`/`[v]`) | [README](./plugins/skills/README.md) • [AGENTS](./plugins/skills/AGENTS.md) |
+| `packages/platform-api` | `@generic-cli/platform-api` | Contrato Interno Privilegiado (`PlatformContext`, portas de administração) | [README](./packages/platform-api/README.md) • [AGENTS](./packages/platform-api/AGENTS.md) |
+| `packages/core` | `@generic-cli/core` | Plataforma (Plugin Home + Installer npm, Confiança, Capacidades, `Outbox` + `Worker`) | [README](./packages/core/README.md) • [AGENTS](./packages/core/AGENTS.md) |
+| `packages/modules/plugin-manager` | `@generic-cli/plugin-manager` | PlatformModule (`init/install/uninstall/update/list cli-plugin`) | [README](./packages/modules/plugin-manager/README.md) • [AGENTS](./packages/modules/plugin-manager/AGENTS.md) |
+| `packages/modules/config-manager` | `@generic-cli/config-manager` | PlatformModule (`config show/get/set/plugin-permissions/…`) | [README](./packages/modules/config-manager/README.md) • [AGENTS](./packages/modules/config-manager/AGENTS.md) |
+| `packages/cli` | `@generic-cli/cli` | Executável Host (Catálogo Oficial + Commander + Roteador TUI + Splash) | [README](./packages/cli/README.md) • [AGENTS](./packages/cli/AGENTS.md) |
+| `plugins/skills` | `@generic-cli/plugin-skills` | Plugin built-in (`install/list skill`, atalhos `[s]`/`[a]`/`[v]`) | [README](./plugins/skills/README.md) • [AGENTS](./plugins/skills/AGENTS.md) |
 | `examples/community-hello` | `@community/plugin-hello` | Exemplo de Módulo NPM Externo Legado (`apiVersion: 1`) | [README](./examples/community-hello/README.md) • [AGENTS](./examples/community-hello/AGENTS.md) |
 
 ---
