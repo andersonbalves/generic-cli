@@ -9,6 +9,8 @@ export * from './contracts/auth-port.js';
 export * from './contracts/logger-port.js';
 export * from './contracts/telemetry-port.js';
 export * from './contracts/config-port.js';
+export * from './contracts/plugin-permissions.js';
 export * from './contracts/plugin-context.js';
 export * from './contracts/command-definition.js';
+export * from './contracts/command-namespace.js';
 export * from './contracts/plugin-manifest.js';

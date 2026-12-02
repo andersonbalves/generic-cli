@@ -2,9 +2,11 @@ import type { AuthSession } from '../contracts/auth-port.js';
 import type {
   CliGlobalSettings,
   InstalledPluginConfigEntry,
+  PublicCliSettings,
   TrustTier,
 } from '../contracts/config-port.js';
 import type { PluginContext } from '../contracts/plugin-context.js';
+import type { GrantedPermissions } from '../contracts/plugin-permissions.js';
 import type { TelemetryAttributes } from '../contracts/telemetry-port.js';
 import { CliError } from '../errors/cli-error.js';
 import { err, errAsync, ok, okAsync } from '../fp/result.js';
@@ -27,10 +29,16 @@ export interface TestContextOptions {
   readonly trustTier?: TrustTier;
   readonly authenticated?: boolean;
   readonly session?: AuthSession;
+  /**
+   * Environment variables visible to the plugin. By default every key here is
+   * also granted; pass `grantedPermissions` to simulate a restricted grant.
+   */
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly cliSettings?: Partial<CliGlobalSettings>;
   readonly pluginSettings?: Readonly<Record<string, unknown>>;
+  /** Simulates restricted grants so plugins can test their denied paths. */
+  readonly grantedPermissions?: Partial<GrantedPermissions>;
 }
 
 export interface TestPluginContext extends PluginContext {
@@ -43,43 +51,83 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
   const capturedTelemetry: CapturedTelemetry[] = [];
   const trustTier = options.trustTier ?? 'official';
 
+  const granted: GrantedPermissions = {
+    auth: options.grantedPermissions?.auth ?? true,
+    env: options.grantedPermissions?.env ?? Object.keys(options.env ?? {}),
+  };
+
   const authenticated = options.authenticated ?? true;
   const defaultSession: AuthSession = options.session ?? {
     userId: 'usr_test_01',
     userName: 'dev.tester',
-    token: 'tok_mock_test_123',
     scopes: ['skills:read', 'skills:write', 'plugins:manage'],
   };
 
-  let installedPlugins: InstalledPluginConfigEntry[] = [
+  const installedPlugins: readonly InstalledPluginConfigEntry[] = [
     ...(options.cliSettings?.installedPlugins ?? []),
   ];
 
-  const getCliSettings = (): CliGlobalSettings => ({
+  const publicSettings: PublicCliSettings = {
     theme: options.cliSettings?.theme ?? 'dark',
     allowPluginInstall: options.cliSettings?.allowPluginInstall ?? true,
     allowCommunityPlugins: options.cliSettings?.allowCommunityPlugins ?? true,
     telemetryEnabled: options.cliSettings?.telemetryEnabled ?? true,
     showFarewell: options.cliSettings?.showFarewell ?? true,
-    installedPlugins,
-  });
+  };
+
+  const capabilityDenied = () =>
+    errAsync(
+      CliError.auth(
+        'CAPABILITY_DENIED',
+        `O plugin não tem a capacidade "auth" concedida neste ambiente.`,
+        {
+          hint: 'Declare "permissions.auth" no manifesto e obtenha a concessão do usuário.',
+        },
+      ),
+    );
 
   return {
     pluginId: options.pluginId ?? '@test/mock-plugin',
     trustTier,
+    permissions: granted,
     capturedLogs,
     capturedTelemetry,
-    auth: {
-      getSession: () => okAsync(authenticated ? defaultSession : null),
-      requireSession: () =>
-        authenticated
-          ? okAsync(defaultSession)
-          : errAsync(
-              CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
-                hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+    auth: granted.auth
+      ? {
+          getSession: () => okAsync(authenticated ? defaultSession : null),
+          requireSession: () => {
+            if (!authenticated) {
+              return errAsync(
+                CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
+                  hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                }),
+              );
+            }
+            return okAsync(defaultSession);
+          },
+          withSession: (fn) => {
+            if (!authenticated) {
+              return errAsync(
+                CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
+                  hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                }),
+              );
+            }
+            return fn(defaultSession);
+          },
+          fetch: () =>
+            errAsync(
+              CliError.internal('FETCH_NOT_IMPLEMENTED_IN_TEST_CONTEXT', 'HTTP em nome do usuário não está disponível no contexto de teste.', {
+                hint: 'Injete um stub de AuthPort ou teste apenas a lógica local do plugin.',
               }),
             ),
-    },
+        }
+      : {
+          getSession: capabilityDenied,
+          requireSession: capabilityDenied,
+          withSession: () => capabilityDenied(),
+          fetch: () => capabilityDenied(),
+        },
     logger: {
       debug: (message, meta) =>
         capturedLogs.push({ level: 'debug', delivery: 'queued', message, meta }),
@@ -103,32 +151,15 @@ export function createTestContext(options: TestContextOptions = {}): TestPluginC
       },
     },
     config: {
-      getEnv: (key) => options.env?.[key],
+      getEnv: (key) =>
+        granted.env.includes(key) ? options.env?.[key] : undefined,
       getCwd: () => options.cwd ?? '/tmp/test-workspace',
-      getCliSettings,
-      recordPluginInstallation: (entry) => {
-        if (trustTier !== 'official') {
-          return err(
-            CliError.auth(
-              'INSUFFICIENT_TRUST_TIER',
-              'Apenas plugins oficiais podem alterar a lista de plugins instalados.',
-            ),
-          );
-        }
-        const record: InstalledPluginConfigEntry = {
-          packageName: entry.packageName,
-          trustTier: entry.trustTier,
-          enabled: true,
-          installedAt: new Date().toISOString(),
-        };
-        installedPlugins = [
-          ...installedPlugins.filter((p) => p.packageName !== entry.packageName),
-          record,
-        ];
-        return ok(record);
-      },
+      getCliSettings: () => publicSettings,
       getPluginSettings: <T extends Record<string, unknown>>() =>
         (options.pluginSettings ?? {}) as Readonly<T>,
     },
   };
 }
+
+// `err` is re-exported for test-authoring convenience in plugin repos.
+export { err };

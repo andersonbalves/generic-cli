@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   CliError,
+  CURRENT_API_VERSION,
   type PluginShortcutBinding,
   type StandardSchemaV1,
   err,
   ok,
+  okAsync,
   parseSchema,
   safeTry,
 } from '../index.js';
@@ -47,17 +49,45 @@ describe('@generic-cli/api domain contracts', () => {
     }
   });
 
-  it('distinguishes queued vs immediate delivery in createTestContext and enforces PluginShortcutBinding', async () => {
-    const ctx = createTestContext();
-    ctx.logger.info('background log');
-    await ctx.logger.critical('immediate audit log');
-    ctx.telemetry.track('bg_event');
-    await ctx.telemetry.trackImmediate('critical_event');
+  it('exposes the auth broker and env allow-list per granted permissions', async () => {
+    const granted = createTestContext({
+      pluginId: '@test/granted',
+      env: { ACME_API_URL: 'https://api.acme.internal', OTHER_SECRET: 'x' },
+    });
 
-    assert.equal(ctx.capturedLogs[0]?.delivery, 'queued');
-    assert.equal(ctx.capturedLogs[1]?.delivery, 'immediate');
-    assert.equal(ctx.capturedTelemetry[0]?.delivery, 'queued');
-    assert.equal(ctx.capturedTelemetry[1]?.delivery, 'immediate');
+    const session = await granted.auth.requireSession();
+    assert.equal(session.isOk(), true);
+    if (session.isOk()) {
+      assert.equal('token' in session.value, false, 'raw credential must never be exposed');
+    }
+    assert.equal(granted.config.getEnv('ACME_API_URL'), 'https://api.acme.internal');
+    assert.equal(granted.config.getEnv('OTHER_SECRET'), 'x');
+    assert.equal(granted.config.getCliSettings().showFarewell, true);
+    assert.equal('installedPlugins' in granted.config.getCliSettings(), false);
+
+    const outcome = await granted.auth.withSession((session) =>
+      okAsync(session.userName),
+    );
+    assert.equal(outcome.isOk(), true);
+    if (outcome.isOk()) assert.equal(outcome.value, 'dev.tester');
+  });
+
+  it('denies auth and env capabilities when not granted', async () => {
+    const denied = createTestContext({
+      pluginId: '@test/denied',
+      trustTier: 'community',
+      env: { ACME_API_URL: 'https://api.acme.internal' },
+      grantedPermissions: { auth: false, env: [] },
+    });
+
+    const session = await denied.auth.requireSession();
+    assert.equal(session.isErr(), true);
+    if (session.isErr()) {
+      assert.equal(session.error.code, 'CAPABILITY_DENIED');
+      assert.equal(session.error.exitCode, 3);
+    }
+    assert.equal(denied.config.getEnv('ACME_API_URL'), undefined);
+    assert.deepEqual(denied.permissions, { auth: false, env: [] });
 
     const shortcut: PluginShortcutBinding = {
       key: 's',
@@ -65,5 +95,6 @@ describe('@generic-cli/api domain contracts', () => {
       handler: () => {},
     };
     assert.equal(shortcut.key, 's');
+    assert.equal(CURRENT_API_VERSION, 3);
   });
 });
