@@ -36,10 +36,10 @@ function insufficientScopesError(missing: readonly string[]): CliError {
  */
 export function createAuthService(env: NodeJS.ProcessEnv = process.env): AuthPort {
   const getActiveSession = (): AuthSession | null => {
-    if (env['CLI_UNAUTHENTICATED'] === '1') {
+    if (env['GENERIC_CLI_UNAUTHENTICATED'] === '1') {
       return null;
     }
-    const rawScopes = env['CLI_AUTH_SCOPES'];
+    const rawScopes = env['GENERIC_CLI_AUTH_SCOPES'];
     const scopes =
       rawScopes !== undefined
         ? rawScopes
@@ -58,7 +58,7 @@ export function createAuthService(env: NodeJS.ProcessEnv = process.env): AuthPor
   const requireError = () =>
     errAsync(
       CliError.auth('AUTH_SESSION_MISSING', 'Sessão expirada ou usuário não autenticado.', {
-        hint: 'Remova CLI_UNAUTHENTICATED=1 ou defina CLI_AUTH_TOKEN para autenticar.',
+        hint: 'Remova GENERIC_CLI_UNAUTHENTICATED=1 ou defina GENERIC_CLI_AUTH_TOKEN para autenticar.',
       }),
     );
 
@@ -80,7 +80,7 @@ export function createAuthService(env: NodeJS.ProcessEnv = process.env): AuthPor
   ): ResultAsync<Response, CliError> => {
     const session = getActiveSession();
     if (!session) return requireError();
-    const token = env['CLI_AUTH_TOKEN'] ?? 'tok_poc_default_session';
+    const token = env['GENERIC_CLI_AUTH_TOKEN'] ?? 'tok_poc_default_session';
     const headers = new Headers(init?.headers);
     if (!headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${token}`);

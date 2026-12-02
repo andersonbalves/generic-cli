@@ -5,6 +5,7 @@ Guia mestre para agentes de IA operando neste workspace (Node.js 26 LTS + TypeSc
 ## Visão Geral do Ecossistema (Polyrepo-Ready)
 
 Mesmo estando em um único workspace PNPM durante a POC, **cada projeto NPM foi projetado para residir em repositório dedicado**:
+
 - **Públicos (SDK):** `packages/api` (`@generic-cli/api`) e `packages/components` (`@generic-cli/components`).
 - **Plataforma Interna:** `packages/core` (`@generic-cli/core`) e `packages/cli` (`@generic-cli/cli`).
 - **Contrato Privilegiado (interno):** `packages/platform-api` (`@generic-cli/platform-api`) — consumo exclusivo de PlatformModules.
@@ -33,4 +34,13 @@ Antes de alterar qualquer pacote, **leia obrigatoriamente o arquivo `AGENTS.md` 
 ```bash
 pnpm run build
 pnpm test
+pnpm lint           # oxlint (.oxlintrc.json codifica as fronteiras destas regras)
+pnpm format:check   # Prettier para md/yaml/json
 ```
+
+## Convenções de Engenharia
+
+1. **Variáveis de ambiente com prefixo único `GENERIC_CLI_*`** (ex.: `GENERIC_CLI_HOME`, `GENERIC_CLI_DEV_ADDONS`, `GENERIC_CLI_AUTH_TOKEN`, `GENERIC_CLI_UNAUTHENTICATED`, `GENERIC_CLI_LOG_LEVEL`, `GENERIC_CLI_DEBUG_TELEMETRY`, `GENERIC_CLI_THEME`, `GENERIC_CLI_AUTH_SCOPES`). Nunca introduza variáveis `CLI_*` novas.
+2. **Fronteiras de importação garantidas por lint:** `.oxlintrc.json` proíbe `ink`/`commander` fora da CLI, `@generic-cli/core`/`cli` em addons, `react`/`ink` em `bin.ts`/`build-program.ts` (Estágio 1) e `neverthrow`/`ts-pattern` diretos em extensões (use a fachada de `@generic-cli/api`).
+3. **Fonte única por conceito:** paletas de tema (`@generic-cli/api`), larguras de tabela (`computeColumnWidths`), defaults de configuração (schema zod), regex de scaffold (`scaffold-schema.ts`) e padrões de redação de segredos (`pii-sanitizer.ts`) não devem ser duplicados.
+4. **Versões `0.x`:** pacotes do workspace seguem versionamento `0.x` enquanto a POC não estabilizar; mudanças incompatíveis de contrato exigem nova `apiVersion`.

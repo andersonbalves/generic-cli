@@ -1,5 +1,11 @@
 import * as z from 'zod';
 
+/** Valid npm package name for addon scaffolding (lowercase, hyphens, optional @scope/). */
+export const PACKAGE_NAME_PATTERN = /^(@[a-z0-9-]+\/)?[a-z0-9-]+$/;
+
+/** Valid command path words (lowercase hyphen tokens separated by single spaces). */
+export const COMMAND_PATH_PATTERN = /^[a-z0-9-]+(\s+[a-z0-9-]+)*$/;
+
 export const ScaffoldAddonInputSchema = z.object({
   packageName: z
     .string({
@@ -8,7 +14,7 @@ export const ScaffoldAddonInputSchema = z.object({
     })
     .min(1, 'O nome do pacote NPM é obrigatório.')
     .regex(
-      /^(@[a-z0-9-]+\/)?[a-z0-9-]+$/,
+      PACKAGE_NAME_PATTERN,
       'Nome de pacote NPM inválido. Use letras minúsculas, números e hifens (ex: @meu-time/addon-deploy).',
     ),
   displayName: z.string().min(1).optional(),
@@ -17,7 +23,7 @@ export const ScaffoldAddonInputSchema = z.object({
     .string()
     .min(1)
     .regex(
-      /^[a-z0-9-]+(\s+[a-z0-9-]+)*$/,
+      COMMAND_PATH_PATTERN,
       'Caminho de comando inválido. Use palavras em minúsculas separadas por espaço (ex: "deploy service").',
     )
     .default('hello-addon'),

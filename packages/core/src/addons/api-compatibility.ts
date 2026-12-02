@@ -1,4 +1,4 @@
-import { CURRENT_API_VERSION, type TrustTier } from '@generic-cli/api';
+import { CURRENT_API_VERSION } from '@generic-cli/api';
 
 export type ApiCompatibilityStatus =
   | { readonly state: 'ACTIVE' }

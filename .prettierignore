@@ -1,0 +1,9 @@
+node_modules/
+dist/
+pnpm-lock.yaml
+.notes/
+.zcode/
+packages/*/dist*/
+addons/*/dist*/
+examples/*/dist*/
+packages/cli/dist-cli-scaffold/

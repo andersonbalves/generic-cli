@@ -20,7 +20,12 @@ import {
   execute as runScaffoldHeadless,
 } from '../commands/init-addon.js';
 import { introspectLiveSdkVersions } from '../scaffold/introspect-sdk-versions.js';
-import { deriveAddonSlug, toPascalCase } from '../scaffold/scaffold-schema.js';
+import {
+  COMMAND_PATH_PATTERN,
+  deriveAddonSlug,
+  PACKAGE_NAME_PATTERN,
+  toPascalCase,
+} from '../scaffold/scaffold-schema.js';
 
 type WizardStep =
   | 'packageName'
@@ -74,7 +79,7 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
 
   const advanceFromPackage = (val: string) => {
     const trimmed = val.trim();
-    if (!/^(@[a-z0-9-]+\/)?[a-z0-9-]+$/.test(trimmed)) {
+    if (!PACKAGE_NAME_PATTERN.test(trimmed)) {
       setErrorMsg(
         'Informe um nome de pacote NPM válido (ex: @meu-time/addon-deploy).',
       );
@@ -127,7 +132,7 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
             variant="success"
             title={`Addon "${createdResult.packageName}" gerado com sucesso!`}
             message={`${createdResult.filesCreated.length} arquivos criados em ${createdResult.outputDir} (comando inicial: "${createdResult.commandPath}").`}
-            hint={`Teste agora: cd ${createdResult.outputDir} && pnpm install && pnpm run build && CLI_DEV_ADDONS=${createdResult.outputDir} generic-cli ${createdResult.commandPath}`}
+            hint={`Teste agora: cd ${createdResult.outputDir} && pnpm install && pnpm run build && GENERIC_CLI_DEV_ADDONS=${createdResult.outputDir} generic-cli ${createdResult.commandPath}`}
           />
         ) : (
           <Stack gap={1}>
@@ -183,7 +188,7 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
                 value={commandPath}
                 onChange={setCommandPath}
                 onSubmit={(val) => {
-                  if (!/^[a-z0-9-]+(\s+[a-z0-9-]+)*$/.test(val.trim())) {
+                  if (!COMMAND_PATH_PATTERN.test(val.trim())) {
                     setErrorMsg(
                       'Use apenas palavras minúsculas separadas por espaço (ex: deploy run).',
                     );

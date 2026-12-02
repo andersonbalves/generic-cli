@@ -43,15 +43,8 @@ export const CliSectionSchema = z.object({
 });
 
 export function createDefaultCliSettings(): CliGlobalSettings {
-  return {
-    theme: 'dark',
-    allowAddonInstall: true,
-    allowCommunityAddons: true,
-    telemetryEnabled: true,
-    showFarewell: true,
-    trustedRegistries: [],
-    installedAddons: [],
-  };
+  // Single source of truth: the zod schema defaults above.
+  return CliSectionSchema.parse({}) as CliGlobalSettings;
 }
 
 export function toInstalledEntry(

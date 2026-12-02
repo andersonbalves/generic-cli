@@ -101,7 +101,7 @@ describe('@generic-cli/cli Phase 3 (addon config, variadic args, grouped root sh
           streams: buf.streams,
           isTTY: false,
           homeDir: tempHome,
-          env: { ...process.env, CLI_DEV_ADDONS: addonDir },
+          env: { ...process.env, GENERIC_CLI_DEV_ADDONS: addonDir },
         },
       );
       assert.equal(res.exitCode, 0);

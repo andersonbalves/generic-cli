@@ -335,7 +335,7 @@ export class AddonRegistry {
     });
   }
 
-  /** Loads a dev addon directory (CLI_DEV_ADDONS). */
+  /** Loads a dev addon directory (GENERIC_CLI_DEV_ADDONS). */
   async loadDevDir(
     dirPath: string,
   ): Promise<Result<RegisteredAddon, CliError>> {

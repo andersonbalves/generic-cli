@@ -1,9 +1,11 @@
 {
   "name": "@generic-cli/config-manager",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "description": "Official platform module for CLI configuration (~/.generic-cli/config.yaml, themes, addon registry and permissions)",
   "type": "module",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -30,5 +32,11 @@
     "@types/react": "^19.0.0",
     "react": "^19.0.0",
     "typescript": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

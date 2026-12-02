@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   CURRENT_API_VERSION,
   type LegacyAddonManifestV1,
@@ -11,14 +12,18 @@ import {
 } from '@generic-cli/api';
 import { CliConfigStore, CoreRuntime, loadThemeWithFallback } from '../index.js';
 
+/** Repo-root fixture paths relative to this test file (works from src/ and dist/). */
+const repoTheme = (name: string) =>
+  fileURLToPath(new URL(`../../../../themes/${name}`, import.meta.url));
+
 describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', () => {
   it('loads valid YAML theme and safely falls back on invalid YAML', () => {
-    const validPath = resolve(process.cwd(), 'themes/catppuccin-mocha.yaml');
+    const validPath = repoTheme('catppuccin-mocha.yaml');
     const validRes = loadThemeWithFallback(validPath);
     assert.equal(validRes.fallbackWarning, undefined);
     assert.equal(validRes.theme.name, 'catppuccin-mocha-custom');
 
-    const invalidPath = resolve(process.cwd(), 'themes/invalid-example.yaml');
+    const invalidPath = repoTheme('invalid-example.yaml');
     const invalidRes = loadThemeWithFallback(invalidPath);
     assert.equal(invalidRes.theme.name, 'dark');
     assert.match(invalidRes.fallbackWarning ?? '', /Tema YAML inválido/);
@@ -30,10 +35,10 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
       const themesDir = join(tempHome, 'themes');
       mkdirSync(themesDir, { recursive: true });
 
-      const sourceTheme = readFileSync(
-        resolve(process.cwd(), 'themes/catppuccin-mocha.yaml'),
-        'utf8',
-      ).replace('name: catppuccin-mocha-custom', 'name: nord-custom');
+      const sourceTheme = readFileSync(repoTheme('catppuccin-mocha.yaml'), 'utf8').replace(
+        'name: catppuccin-mocha-custom',
+        'name: nord-custom',
+      );
       writeFileSync(join(themesDir, 'nord-custom.yaml'), sourceTheme, 'utf8');
 
       writeFileSync(

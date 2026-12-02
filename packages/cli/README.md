@@ -1,6 +1,6 @@
 # `@generic-cli/cli`
 
-Host executável (`generic-cli`) e *Composition Root* da plataforma, unindo **CommanderJS** (árvore unificada de comandos *headless* e `--help` em pt-BR) ao motor TUI **Ink / React 19** carregado estritamente sob demanda (*lazy loading*).
+Host executável (`generic-cli`) e _Composition Root_ da plataforma, unindo **CommanderJS** (árvore unificada de comandos _headless_ e `--help` em pt-BR) ao motor TUI **Ink / React 19** carregado estritamente sob demanda (_lazy loading_).
 
 O host não conhece addons: descobre extensões pelo **catálogo oficial** e pelo **addon home** (`~/.generic-cli/addons/`, projeto npm gerenciado pela CLI — veja [ADDON_DISTRIBUTION](../../docs/ADDON_DISTRIBUTION.md)). Comandos nativos não existem aqui; `config` é um PlatformModule (`@generic-cli/config-manager`).
 
@@ -30,6 +30,7 @@ src/
 ## Splash de Despedida
 
 Escrito em **`stderr`** (mantendo `stdout` limpo para pipes) e renderizado automaticamente apenas quando:
+
 1. O comando encerra sem erros (`exitCode === 0`) e sem interrupção (`SIGINT` / `Ctrl+C` → exit `130`);
 2. `cli.showFarewell` é `true` em `~/.generic-cli/config.yaml`;
 3. A saída **não** é `--json`, `--help` ou `--version`.

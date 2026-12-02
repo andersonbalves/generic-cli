@@ -1,9 +1,11 @@
 {
   "name": "@generic-cli/api",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "description": "Public contracts, functional Result primitives, and testing helpers for Generic CLI addons",
   "type": "module",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -26,5 +28,11 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

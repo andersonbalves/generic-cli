@@ -7,13 +7,20 @@
     "node": ">=26.0.0"
   },
   "scripts": {
-    "build": "pnpm -r --workspace-concurrency=1 run build",
+    "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "node --test packages/*/dist/**/*.test.js packages/modules/*/dist/**/*.test.js addons/*/dist/**/*.test.js",
-    "cli": "node packages/cli/dist/bin.js"
+    "cli": "node packages/cli/dist/bin.js",
+    "lint": "oxlint --config .oxlintrc.json packages addons examples",
+    "lint:fix": "oxlint --config .oxlintrc.json --fix packages addons examples",
+    "format": "prettier --write \"**/*.{md,yaml,yml,json}\"",
+    "format:check": "prettier --check \"**/*.{md,yaml,yml,json}\""
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "ink-testing-library": "^4.0.0",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.1",
     "typescript": "^7.0.0"
   }
 }

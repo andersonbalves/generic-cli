@@ -1,0 +1,215 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-unused-vars": "warn",
+    "no-console": "off",
+    "eqeqeq": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["packages/api/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "message": "O SDK público @generic-cli/api é puro: zero React/Ink/Commander."
+              },
+              {
+                "name": "ink",
+                "message": "O SDK público @generic-cli/api é puro: zero React/Ink/Commander."
+              },
+              {
+                "name": "commander",
+                "message": "O SDK público @generic-cli/api é puro: zero React/Ink/Commander."
+              },
+              {
+                "name": "@generic-cli/components",
+                "message": "api não depende de components (dependência inversa)."
+              },
+              { "name": "@generic-cli/core", "message": "api não depende da plataforma interna." },
+              { "name": "@generic-cli/cli", "message": "api não depende do host." },
+              {
+                "name": "@generic-cli/platform-api",
+                "message": "api não depende do contrato privilegiado."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/components/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "commander",
+                "message": "SDK TUI não conhece o parser de comandos do host."
+              },
+              {
+                "name": "@generic-cli/core",
+                "message": "components não depende da plataforma interna."
+              },
+              { "name": "@generic-cli/cli", "message": "components não depende do host." },
+              {
+                "name": "@generic-cli/platform-api",
+                "message": "components não depende do contrato privilegiado."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/platform-api/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "Contrato privilegiado é puro (tipos + helpers)." },
+              { "name": "ink", "message": "Contrato privilegiado é puro (tipos + helpers)." },
+              { "name": "commander", "message": "Contrato privilegiado é puro (tipos + helpers)." },
+              {
+                "name": "@generic-cli/components",
+                "message": "platform-api não depende do SDK TUI."
+              },
+              {
+                "name": "@generic-cli/core",
+                "message": "platform-api não depende da implementação da plataforma."
+              },
+              { "name": "@generic-cli/cli", "message": "platform-api não depende do host." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "core tem zero dependência de UI (sem React/Ink)." },
+              { "name": "ink", "message": "core tem zero dependência de UI (sem React/Ink)." },
+              {
+                "name": "commander",
+                "message": "core tem zero dependência do parser de comandos."
+              },
+              {
+                "name": "@generic-cli/components",
+                "message": "core não importa o SDK TUI (só tipos de platform-api)."
+              },
+              {
+                "name": "@generic-cli/cli",
+                "message": "core nunca importa o host (dependência inversa)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/cli/src/bin.ts", "packages/cli/src/commander/build-program.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "message": "Estágio 1: bin/build-program nunca importam React estaticamente (lazy loading)."
+              },
+              {
+                "name": "ink",
+                "message": "Estágio 1: bin/build-program nunca importam ink estaticamente (lazy loading)."
+              },
+              {
+                "name": "@generic-cli/components",
+                "message": "Estágio 1: o motor TUI só entra via import() dinâmico em tui-launcher."
+              },
+              {
+                "name": "@generic-cli/addon-manager",
+                "message": "Duplo desacoplamento: o host não conhece addons estaticamente."
+              },
+              {
+                "name": "@generic-cli/config-manager",
+                "message": "Duplo desacoplamento: o host não conhece addons estaticamente."
+              },
+              {
+                "name": "@generic-cli/addon-skills",
+                "message": "Duplo desacoplamento: o host não conhece addons estaticamente."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["../tui/*", "../tui/**"],
+                "message": "Estágio 1: views TUI só entram via import() dinâmico (indireto por loadTuiLauncher)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/modules/*/src/**", "addons/*/src/**", "examples/*/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "ink",
+                "message": "Extensões usam apenas os wrappers de @generic-cli/components."
+              },
+              { "name": "commander", "message": "Extensões nunca importam o parser do host." },
+              {
+                "name": "@generic-cli/core",
+                "message": "Extensões só falam com @generic-cli/api (+ platform-api para módulos)."
+              },
+              { "name": "@generic-cli/cli", "message": "Extensões nunca importam o host." },
+              {
+                "name": "neverthrow",
+                "message": "Use a fachada Result/ResultAsync de @generic-cli/api (instância única)."
+              },
+              {
+                "name": "ts-pattern",
+                "message": "Use a fachada de @generic-cli/api (instância única)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["addons/*/src/**", "examples/*/src/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@generic-cli/platform-api",
+                "message": "Addons de domínio nunca importam o contrato privilegiado (só PlatformModules)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    ".notes/**",
+    ".zcode/**",
+    "packages/cli/dist-cli-scaffold/**"
+  ]
+}

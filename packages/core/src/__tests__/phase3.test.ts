@@ -152,7 +152,7 @@ describe('@generic-cli/core Phase 3 (addon configFields validation, secrets 0600
   });
 
   it('enforces required scopes in AuthPort broker', async () => {
-    const auth = createAuthService({ CLI_AUTH_SCOPES: 'skills:read' });
+    const auth = createAuthService({ GENERIC_CLI_AUTH_SCOPES: 'skills:read' });
 
     const okRes = await auth.requireSession({ scopes: ['skills:read'] });
     assert.equal(okRes.isOk(), true);

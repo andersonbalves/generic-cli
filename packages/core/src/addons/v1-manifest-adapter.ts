@@ -1,5 +1,4 @@
 import {
-  CURRENT_API_VERSION,
   type CommandDefinition,
   type LegacyAddonManifestV1,
   type LegacyAddonManifestV2,

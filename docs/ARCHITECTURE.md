@@ -1,12 +1,12 @@
 # Arquitetura da CLI Modular (InnerSource POC)
 
-Documento consolidado de arquitetura para a **Generic CLI** voltada ao modelo **InnerSource / Polyrepo**, combinando **CommanderJS** (execução *headless* e `--help` unificado) e **Ink 8 / React 19** (interface TUI consistente com Design Tokens e mapa global de teclas), sobre uma base funcional segura em **Node.js 26 LTS** e **TypeScript 7 (`tsc` nativo em Go)**.
+Documento consolidado de arquitetura para a **Generic CLI** voltada ao modelo **InnerSource / Polyrepo**, combinando **CommanderJS** (execução _headless_ e `--help` unificado) e **Ink 8 / React 19** (interface TUI consistente com Design Tokens e mapa global de teclas), sobre uma base funcional segura em **Node.js 26 LTS** e **TypeScript 7 (`tsc` nativo em Go)**.
 
 ---
 
 ## 1. Objetivos e Princípios Arquiteturais
 
-1. **Desacoplamento Bidirecional e Polyrepo-Ready:** Times desenvolvem addons em repositórios próprios sem alterar o código *core* da CLI, enquanto o time mantenedor atualiza dependências críticas (`commander`, `ink`, `zod`) para mitigar CVEs sem gerar *breaking changes* nos addons.
+1. **Desacoplamento Bidirecional e Polyrepo-Ready:** Times desenvolvem addons em repositórios próprios sem alterar o código _core_ da CLI, enquanto o time mantenedor atualiza dependências críticas (`commander`, `ink`, `zod`) para mitigar CVEs sem gerar _breaking changes_ nos addons.
 2. **Organização por Domínio e Responsabilidade Única:** Cada pacote separa suas responsabilidades em subdiretórios semânticos (`contracts/`, `commands/`, `tui/`, `outbox/`, `keymap/`, etc.), mantendo estritamente **1 componente, contrato ou serviço por arquivo**.
 3. **Lazy Loading Estrito em 2 Estágios:** Nenhum código pesado de addon ou motor gráfico (`react`/`ink`) é carregado no boot. Apenas manifestos estáticos leves são lidos na partida; módulos executáveis entram na memória via `import()` dinâmico apenas quando acionados.
 4. **Erros como Valores (Zero `throw` por Contrato):** Toda comunicação entre addons e plataforma usa tipos funcionais (`Result` / `ResultAsync` / `safeTry`) e erros estruturados (`CliError`), apoiados por uma rede de segurança no Host (`try/catch` global e `<AddonErrorBoundary>`).
@@ -17,21 +17,22 @@ Documento consolidado de arquitetura para a **Generic CLI** voltada ao modelo **
 
 ## 2. Stack Tecnológica Definida
 
-| Camada / Ferramenta | Escolha | Motivação |
-| :--- | :--- | :--- |
-| **Runtime** | **Node.js 26 LTS** | Compatibilidade universal com `npm install`, `npx`, `node:worker_threads` e esteiras CI/CD corporativas. |
-| **Linguagem / Build** | **TypeScript 7 (`tsc` em Go)** | Compilador nativo em Go com altíssima performance de checagem de tipos e geração de `.d.ts` independentes. |
-| **Gerenciamento de Pacotes** | **PNPM / NPM Workspaces** *(Polyrepo-ready)* | Isolamento estrito via `exports` e `peerDependencies`, permitindo extrair qualquer pacote para repositório próprio sem refatoração. |
-| **Base Funcional** | **`neverthrow` + `ts-pattern`** *(encapsulados em `@generic-cli/api`)* | Zero dependências transitivas; entregam `ResultAsync`, `safeTry` (`yield*` estilo `?` do Rust) e *Pattern Matching* exaustivo. |
-| **Validação de Runtime** | **`zod` v4 + `Standard Schema` (`~standard`)** | Zod v4 (zero dependências) valida configurações, temas YAML e inputs; `@generic-cli/api` aceita `StandardSchemaV1` para evitar conflitos de versão entre repositórios distintos. |
-| **Motor Headless / CLI** | **`commander`** *(isolado em `@generic-cli/cli`)* | Montagem dinâmica de subcomandos mesclados e geração instantânea de `--help` unificado. |
-| **Motor TUI** | **`ink` 8 + `react` 19** *(isolados em `@generic-cli/components` e host)* | Renderização reativa no terminal com Design Tokens, `KeymapProvider` e testes determinísticos via `renderToString`. |
+| Camada / Ferramenta          | Escolha                                                                   | Motivação                                                                                                                                                                        |
+| :--------------------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Runtime**                  | **Node.js 26 LTS**                                                        | Compatibilidade universal com `npm install`, `npx`, `node:worker_threads` e esteiras CI/CD corporativas.                                                                         |
+| **Linguagem / Build**        | **TypeScript 7 (`tsc` em Go)**                                            | Compilador nativo em Go com altíssima performance de checagem de tipos e geração de `.d.ts` independentes.                                                                       |
+| **Gerenciamento de Pacotes** | **PNPM / NPM Workspaces** _(Polyrepo-ready)_                              | Isolamento estrito via `exports` e `peerDependencies`, permitindo extrair qualquer pacote para repositório próprio sem refatoração.                                              |
+| **Base Funcional**           | **`neverthrow` + `ts-pattern`** _(encapsulados em `@generic-cli/api`)_    | Zero dependências transitivas; entregam `ResultAsync`, `safeTry` (`yield*` estilo `?` do Rust) e _Pattern Matching_ exaustivo.                                                   |
+| **Validação de Runtime**     | **`zod` v4 + `Standard Schema` (`~standard`)**                            | Zod v4 (zero dependências) valida configurações, temas YAML e inputs; `@generic-cli/api` aceita `StandardSchemaV1` para evitar conflitos de versão entre repositórios distintos. |
+| **Motor Headless / CLI**     | **`commander`** _(isolado em `@generic-cli/cli`)_                         | Montagem dinâmica de subcomandos mesclados e geração instantânea de `--help` unificado.                                                                                          |
+| **Motor TUI**                | **`ink` 8 + `react` 19** _(isolados em `@generic-cli/components` e host)_ | Renderização reativa no terminal com Design Tokens, `KeymapProvider` e testes determinísticos via `renderToString`.                                                              |
 
 ---
 
 ## 3. Estrutura de Camadas, Pacotes e Domínios Internos
 
 ### 3.1. Camada Pública (SDK Estável para Autores de Addons)
+
 Projetada para viver em repositórios públicos, **100% cega a `core` e `cli`**:
 
 - **`@generic-cli/api`** (`packages/api`):
@@ -50,26 +51,28 @@ Projetada para viver em repositórios públicos, **100% cega a `core` e `cli`**:
   - `src/boundary/` e `src/runtime/`: `AddonErrorBoundary`, `mountTui` e `renderTuiToString`.
 
 ### 3.2. Camada Plataforma / Host (Interna — `packages/`)
+
 - **`@generic-cli/core`** (`packages/core` — zero dependência de `ink` ou `commander`):
   - `src/config/`: `CliConfigStore` gerenciando `~/.generic-cli/config.yaml` (seção global `cli:` + preservação das chaves raiz por nome de addon).
   - `src/themes/`: Descoberta automática de temas do usuário em `~/.generic-cli/themes/*.yaml` com fallback seguro para `dark`.
   - `src/outbox/`, `src/telemetry/`, `src/logging/`: `OutboxDispatcher` híbrido + sanitização de segredos em `node:worker_threads`.
-  - `src/addons/` e `src/runtime/`: `AddonRegistry`, matriz de `apiVersion` (`v3` ativa, `v2`/`v1` depreciadas via adaptadores), `AddonHome` + `AddonInstaller` via npm, loader de dev (`CLI_DEV_ADDONS`) e `CoreRuntime` com *Host Safety Net*.
+  - `src/addons/` e `src/runtime/`: `AddonRegistry`, matriz de `apiVersion` (`v3` ativa, `v2`/`v1` depreciadas via adaptadores), `AddonHome` + `AddonInstaller` via npm, loader de dev (`GENERIC_CLI_DEV_ADDONS`) e `CoreRuntime` com _Host Safety Net_.
 - **`@generic-cli/platform-api`** (`packages/platform-api` — contrato interno privilegiado):
   - `PlatformContext` (estende `AddonContext`), `AddonAdminPort` (install/uninstall/update/list/permissões), `SettingsAdminPort` e `CatalogEntry`. Consumo exclusivo de PlatformModules; addons de domínio nunca o importam.
 - **`@generic-cli/addon-manager`** (`packages/modules/addon-manager` — PlatformModule):
   - Opera sobre o substantivo **`addon`** (`init`, `install`, `uninstall`, `update`, `list` + `addon`), evitando confusão com "plugins" de agentes de IA (deixando o termo `plugin` livre para addons de domínio).
   - **Instalação real via npm:** o addon home (`~/.generic-cli/addons/`) é um projeto npm gerenciado pela CLI (lockfile com `resolved` + `integrity`); origens aceitas: registry e `.tgz` local — specs git/URL são rejeitadas. Veja [ADDON_DISTRIBUTION.md](./ADDON_DISTRIBUTION.md).
-  - **Gerador de Scaffold (`init addon`):** Wizard TUI ou *headless* com introspecção de `CURRENT_API_VERSION` e versões reais do SDK; gera `commandPrefix` quando o comando está fora dos grupos governados.
+  - **Gerador de Scaffold (`init addon`):** Wizard TUI ou _headless_ com introspecção de `CURRENT_API_VERSION` e versões reais do SDK; gera `commandPrefix` quando o comando está fora dos grupos governados.
 - **`@generic-cli/config-manager`** (`packages/modules/config-manager` — PlatformModule):
   - Dono da raiz reservada `config` (`show`, `get`, `set`, `addon-enable/disable`, `addon-permissions`, `reset`), com concessão/revogação de capacidades por addon.
 - **`@generic-cli/cli`** (`packages/cli` — Host sem domínio):
   - `src/addons/official-catalog.ts`: catálogo único oficial (whitelist + vitrine + built-ins); confiança calculada pelo `name` do pacote + origem + lockfile, nunca pelo manifesto.
   - `src/builtin/load-builtins.ts`: resolução lazy dos módulos/addons built-in (zero imports estáticos de extensões).
-  - `src/commander/`: Construtor da árvore Commander sobre manifestos leves, formatador *headless* e `farewell-printer.ts`.
+  - `src/commander/`: Construtor da árvore Commander sobre manifestos leves, formatador _headless_ e `farewell-printer.ts`.
   - `src/tui/`: `tui-launcher.tsx` (carregado apenas sob demanda) e views isoladas em `src/tui/views/` (`RootShellView`, `GroupSelectorView`, `CommandHostContainer`).
 
 ### 3.3. Camada de Addons de Domínio (`addons/` e Externos)
+
 - **`@generic-cli/addon-skills`** (`addons/skills`): Addon oficial de domínio gerenciando skills de agentes de IA (`install skill` com `<MultiSelectList>` e cancelamento `Esc`, `list skill` com `<TreeView>` expansível via `Space`).
 - **`@community/addon-hello`** (`examples/community-hello`): Exemplo externo usando `apiVersion: 1` para comprovar a governança de depreciação e carregamento dinâmico.
 
@@ -79,7 +82,7 @@ Projetada para viver em repositórios públicos, **100% cega a `core` e `cli`**:
 
 ### 4.1. Visão Executiva de Alto Nível — As 4 Fronteiras (Público Não-Técnico)
 
-> **Por que este formato?** Diagramas de *Blocos Compostos (`flowchart TB` estilizado por zonas)* são mais claros para apresentações executivas do que grafos técnicos de dependência: eles mostram visualmente **quem é dono do quê** e **onde fica a "tomada padrão" (`api`)** que permite a vários times entregarem funcionalidades sem fila de espera no time central.
+> **Por que este formato?** Diagramas de _Blocos Compostos (`flowchart TB` estilizado por zonas)_ são mais claros para apresentações executivas do que grafos técnicos de dependência: eles mostram visualmente **quem é dono do quê** e **onde fica a "tomada padrão" (`api`)** que permite a vários times entregarem funcionalidades sem fila de espera no time central.
 
 ```mermaid
 flowchart TB
@@ -109,7 +112,7 @@ flowchart TB
 
   CoreZone ==>|"Fornece e garante estabilidade"| ApiZone
   OfficialZone ==>|"Conecta-se apenas à ponte pública\n(sem alterar o Core)"| ApiZone
-  CommunityZone -.->|"Conecta-se com isolamento\ne controle de permissão"| ApiZone
+  CommunityZone -.->|"Modelo cooperativo:\nguarda e controle de permissão"| ApiZone
 
   classDef coreStyle fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
   classDef apiStyle fill:#0f3d3e,stroke:#2dd4bf,stroke-width:2px,color:#f0fdfa
@@ -283,7 +286,7 @@ sequenceDiagram
   PM-->>Dev: Exibe instruções prontas de build e teste local
 
   Dev->>FS: pnpm install && pnpm run build && pnpm test (usa @generic-cli/api/testing)
-  Dev->>CLI: CLI_DEV_ADDONS=./novo-addon generic-cli <novo-comando>
+  Dev->>CLI: GENERIC_CLI_DEV_ADDONS=./novo-addon generic-cli <novo-comando>
   CLI-->>Dev: Carrega e executa o novo addon sem tocar no repositório do Core
 ```
 
@@ -292,10 +295,11 @@ sequenceDiagram
 ## 5. Sistema Centralizado de Teclas e Consistência TUI (`@generic-cli/components`)
 
 ### 5.1. Padrão Global de Teclas (`KeymapProvider`)
+
 1. **Teclas Reservadas pela Plataforma (`ReservedPlatformKey`):**
    - **`Esc` em 2 Níveis:**
-     - *Nível 1 (Cancelamento de Ação):* Telas registram tarefas assíncronas com `useCancelableAction()`. Se uma operação estiver em curso quando o usuário pressiona `Esc`, o `AbortSignal` é disparado interrompendo apenas a tarefa (o rodapé destaca automaticamente `[Esc] Cancelar (<ação>)`).
-     - *Nível 2 (Navegação / Saída):* Se nenhuma operação estiver rodando, desempilha o histórico registrado via `pushBackHandler` (ex.: voltando um passo no Wizard `init addon` ou voltando ao Menu Raiz) ou encerra a TUI.
+     - _Nível 1 (Cancelamento de Ação):_ Telas registram tarefas assíncronas com `useCancelableAction()`. Se uma operação estiver em curso quando o usuário pressiona `Esc`, o `AbortSignal` é disparado interrompendo apenas a tarefa (o rodapé destaca automaticamente `[Esc] Cancelar (<ação>)`).
+     - _Nível 2 (Navegação / Saída):_ Se nenhuma operação estiver rodando, desempilha o histórico registrado via `pushBackHandler` (ex.: voltando um passo no Wizard `init addon` ou voltando ao Menu Raiz) ou encerra a TUI.
    - **`Space`:** Seleciona/desmarca itens em `<MultiSelectList>` e expande/recolhe nós em `<TreeView>`.
    - **`↑ / ↓` e `Enter`:** Navegação vertical e confirmação padrão.
    - **`t` e `q`:** Alternância ao vivo de tema e saída rápida quando nenhum `<TextInput>` está em foco.
@@ -304,6 +308,7 @@ sequenceDiagram
    - Atalhos registrados pela tela ativa aparecem automaticamente no rodapé `<KeyHintBar>` já no primeiro frame renderizado.
 
 ### 5.2. Design Tokens em 3 Camadas e `~/.generic-cli/themes/*.yaml`
+
 - **Camada 1 (Paleta Primitiva):** 12 cores hexadecimais definidas nos presets (`dark`, `light`, `dracula`, `catppuccin`, `tokyo-night`) ou em arquivos customizados do usuário em **`~/.generic-cli/themes/*.yaml`**, descobertos automaticamente pelo `CoreRuntime`.
 - **Camada 2 (`SemanticColorToken`):** Tokens semânticos estritos (`'fg.primary'`, `'accent.brand'`, `'status.success'`, `'border.focus'`, etc.) exigidos nas props de `@generic-cli/components`.
 - **Camada 3 (Componentes):** `<Panel>`, `<DataTable>`, `<TreeView>`, `<MultiSelectList>`, `<StatusAlert>` e `<FarewellBanner>` já estilizados por padrão.
@@ -312,7 +317,7 @@ sequenceDiagram
 
 ## 6. Configuração Unificada (`~/.generic-cli/config.yaml`)
 
-O `CliConfigStore` gerencia um único arquivo YAML estruturado para suportar tanto preferências globais da CLI quanto futuras configurações declaradas por cada addon sem *breaking changes*:
+O `CliConfigStore` gerencia um único arquivo YAML estruturado para suportar tanto preferências globais da CLI quanto futuras configurações declaradas por cada addon sem _breaking changes_:
 
 ```yaml
 # Preferências globais da CLI (gerenciadas via `generic-cli config` TUI e headless)
@@ -323,17 +328,17 @@ cli:
   telemetryEnabled: true
   showFarewell: true
   installedAddons:
-    - packageName: "@generic-cli/addon-skills"
+    - packageName: '@generic-cli/addon-skills'
       trustTier: official
       enabled: true
-      installedAt: "2026-01-01T00:00:00.000Z"
-    - packageName: "@generic-cli/addon-manager"
+      installedAt: '2026-01-01T00:00:00.000Z'
+    - packageName: '@generic-cli/addon-manager'
       trustTier: official
       enabled: true
-      installedAt: "2026-01-01T00:00:00.000Z"
+      installedAt: '2026-01-01T00:00:00.000Z'
 
 # Raízes por nome de addon: preservadas integralmente pelo Core e lidas via ctx.config.getAddonSettings()
-"@generic-cli/addon-skills":
+'@generic-cli/addon-skills':
   defaultScope: global
 ```
 
@@ -347,20 +352,23 @@ Embora a execução JavaScript no Node.js ocorra em uma thread principal, `Logge
    - Faz apenas `.push()` em memória O(1) (< 0.01ms) sem bloquear renderizações do Ink.
    - Um lote assíncrono (agendado com timer `.unref()` para nunca travar o encerramento do processo) envia os registros a uma **`Worker Thread` (`node:worker_threads`)** que serializa o lote e mascara segredos/tokens (`[REDACTED_SECRET]`) fora da thread principal, gravando via I/O assíncrono em `~/.generic-cli/outbox/background-queue.jsonl`.
 2. **Envio Crítico Imediato (`telemetry.trackImmediate`, `logger.critical`):**
-   - Ignora o buffer de espera e realiza gravação aguardada (`await`) em `~/.generic-cli/outbox/critical-immediate.jsonl` — utilizado, por exemplo, na auditoria de configuração de módulos NPM não-oficiais com `--trust` e em falhas não tratadas capturadas pelo *Host Safety Net*.
+   - Ignora o buffer de espera e realiza gravação aguardada (`await`) em `~/.generic-cli/outbox/critical-immediate.jsonl` — utilizado, por exemplo, na auditoria de configuração de módulos NPM não-oficiais com `--trust` e em falhas não tratadas capturadas pelo _Host Safety Net_.
 
 ---
 
 ## 8. Governança de Addons e Scaffolder Auto-Alinhado (`init addon`)
 
 ### 8.1. Confiança, Catálogo Único e Permissões
+
 - **Catálogo Oficial (whitelist):** `OFFICIAL_CATALOG` na CLI é a fonte única de "addon oficial" (whitelist de confiança + vitrine do marketplace + lista de built-ins). O match é pelo `name` do `package.json` instalado — o `id` do manifesto não concede nada.
 - **Níveis e origem:** `builtin` | `official` | `community` × origem `registry` | `tarball` | `local`. `official` exige catálogo + registry com host em `cli.trustedRegistries`.
 - **Permissões (apiVersion 3):** addons declaram `permissions` (`auth`, `env` allow-list) no manifesto; a concessão é confirmada pelo usuário no install (`--trust`/TUI) e gravada no registro; portas negadas devolvem `CAPABILITY_DENIED` com trilha de auditoria. Origem `tarball` nunca recebe `auth`.
 - **Instalação:** `install addon` instala de verdade via npm no addon home (`--ignore-scripts --legacy-peer-deps`); specs git/URL são rejeitadas. Detalhes em [ADDON_DISTRIBUTION.md](./ADDON_DISTRIBUTION.md).
 
 ### 8.2. Scaffolder Resiliente a Mudanças (`generic-cli init addon`)
+
 Para evitar que o gerador de addons fique defasado conforme a CLI evolui:
+
 1. **Introspecção em Runtime (`introspectLiveSdkVersions`):** Lê diretamente a constante `CURRENT_API_VERSION` exportada por `@generic-cli/api` e resolve em tempo de execução os arquivos `package.json` reais de `@generic-cli/api`, `@generic-cli/components`, `zod`, `react` e `typescript`, injetando automaticamente as versões compatíveis no novo projeto.
 2. **Modos Interativo e Headless:** Sem argumentos em terminal TTY, abre o Wizard TUI em 6 passos (com suporte a voltar etapas via `Esc`); com argumentos/flags (`--package`, `--command`, `--dir`, `--headless-only`), gera o projeto diretamente para uso em scripts/automação.
-3. **Teste Automatizado Anti-Drift:** A suíte de integração da CLI executa `init addon`, compila o projeto gerado com o **TypeScript 7 (`tsc`)** e o carrega via `CLI_DEV_ADDONS` para executar seu comando real — garantindo em CI que qualquer alteração futura no contrato acuse imediatamente eventual desalinhamento no scaffolder.
+3. **Teste Automatizado Anti-Drift:** A suíte de integração da CLI executa `init addon`, compila o projeto gerado com o **TypeScript 7 (`tsc`)** e o carrega via `GENERIC_CLI_DEV_ADDONS` para executar seu comando real — garantindo em CI que qualquer alteração futura no contrato acuse imediatamente eventual desalinhamento no scaffolder.

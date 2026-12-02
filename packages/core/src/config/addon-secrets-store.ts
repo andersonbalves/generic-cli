@@ -79,16 +79,18 @@ export class AddonSecretsStore {
   }
 
   getAddonSecrets(addonId: string): Readonly<Record<string, string>> {
-    return { ...(this.data[addonId] ?? {}) };
+    const bucket = this.data[addonId];
+    return bucket ? { ...bucket } : {};
   }
 
   setAddonSecret(addonId: string, key: string, value: string): Result<void, CliError> {
+    const currentBucket = this.data[addonId];
+    const nextBucket: Record<string, string> = currentBucket
+      ? { ...currentBucket, [key]: value }
+      : { [key]: value };
     const next: Record<string, Record<string, string>> = {
       ...this.data,
-      [addonId]: {
-        ...(this.data[addonId] ?? {}),
-        [key]: value,
-      },
+      [addonId]: nextBucket,
     };
     const header =
       '# Generic CLI Addon Secrets (mode 0600 — never commit or share)\n';

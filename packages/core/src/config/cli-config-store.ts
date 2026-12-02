@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   existsSync,
   copyFileSync,
   mkdirSync,
@@ -18,7 +17,7 @@ import {
   ok,
   parseSchema,
 } from '@generic-cli/api';
-import { parse as parseYaml, parseDocument, stringify as stringifyYaml, type Document } from 'yaml';
+import { parse as parseYaml, parseDocument, type Document } from 'yaml';
 import { CORE_THEME_PRESETS, YamlThemeSchema } from '../themes/core-theme-presets.js';
 import { discoverUserThemes } from '../themes/discover-user-themes.js';
 import { type CliPaths, resolveCliPaths } from './cli-paths.js';

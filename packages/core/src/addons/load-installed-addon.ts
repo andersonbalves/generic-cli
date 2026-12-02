@@ -64,7 +64,7 @@ export async function loadInstalledAddonManifest(
   return loaded;
 }
 
-/** Loads a dev addon directory (`CLI_DEV_ADDONS`). */
+/** Loads a dev addon directory (`GENERIC_CLI_DEV_ADDONS`). */
 export async function loadDevAddonManifest(dirPath: string): Promise<Result<unknown, CliError>> {
   return importManifestFromDir(resolve(dirPath.trim()));
 }

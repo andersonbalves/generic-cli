@@ -1,7 +1,6 @@
 import type { AuthSession } from '../contracts/auth-port.js';
 import type {
   CliGlobalSettings,
-  InstalledAddonConfigEntry,
   PublicCliSettings,
   TrustTier,
 } from '../contracts/config-port.js';
@@ -9,7 +8,7 @@ import type { AddonContext } from '../contracts/addon-context.js';
 import type { GrantedPermissions } from '../contracts/addon-permissions.js';
 import type { TelemetryAttributes } from '../contracts/telemetry-port.js';
 import { CliError } from '../errors/cli-error.js';
-import { err, errAsync, ok, okAsync } from '../fp/result.js';
+import { err, errAsync, okAsync } from '../fp/result.js';
 
 export interface CapturedLog {
   readonly level: 'debug' | 'info' | 'warn' | 'error' | 'critical';
@@ -63,10 +62,6 @@ export function createTestContext(options: TestContextOptions = {}): TestAddonCo
     scopes: ['skills:read', 'skills:write', 'addons:manage'],
   };
 
-  const installedAddons: readonly InstalledAddonConfigEntry[] = [
-    ...(options.cliSettings?.installedAddons ?? []),
-  ];
-
   const publicSettings: PublicCliSettings = {
     theme: options.cliSettings?.theme ?? 'dark',
     allowAddonInstall: options.cliSettings?.allowAddonInstall ?? true,
@@ -99,7 +94,7 @@ export function createTestContext(options: TestContextOptions = {}): TestAddonCo
             if (!authenticated) {
               return errAsync(
                 CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
-                  hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                  hint: 'Defina GENERIC_CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
                 }),
               );
             }
@@ -120,7 +115,7 @@ export function createTestContext(options: TestContextOptions = {}): TestAddonCo
             if (!authenticated) {
               return errAsync(
                 CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
-                  hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
+                  hint: 'Defina GENERIC_CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
                 }),
               );
             }

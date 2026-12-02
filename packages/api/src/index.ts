@@ -4,6 +4,8 @@ export * from './fp/result.js';
 export * from './fp/schema-parser.js';
 export * from './theme/palette.js';
 export * from './theme/semantic-tokens.js';
+export * from './theme/built-in-themes.js';
+export * from './tables/compute-column-widths.js';
 export * from './keyboard/shortcut-types.js';
 export * from './contracts/auth-port.js';
 export * from './contracts/logger-port.js';

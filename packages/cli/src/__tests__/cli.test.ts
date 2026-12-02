@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,9 +9,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runCli } from '../index.js';
+
+/** Repo-root fixture paths relative to this test file (works from src/ and dist/). */
+const repoFixture = (relPath: string) =>
+  fileURLToPath(new URL(`../../../../${relPath}`, import.meta.url));
 
 function createBufferStreams() {
   let out = '';
@@ -114,7 +118,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       mkdirSync(themesDir, { recursive: true });
 
       const customYaml = readFileSync(
-        resolve(process.cwd(), 'themes/catppuccin-mocha.yaml'),
+        repoFixture('themes/catppuccin-mocha.yaml'),
         'utf8',
       ).replace('name: catppuccin-mocha-custom', 'name: my-custom-mocha');
       writeFileSync(join(themesDir, 'my-custom-mocha.yaml'), customYaml, 'utf8');
@@ -139,15 +143,15 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
     }
   });
 
-  it('dynamically loads external Polyrepo addon (`CLI_DEV_ADDONS`) using v1 compatibility adapter', async () => {
+  it('dynamically loads external Polyrepo addon (`GENERIC_CLI_DEV_ADDONS`) using v1 compatibility adapter', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-ext-'));
     try {
-      const externalDir = resolve(process.cwd(), 'examples/community-hello');
+      const externalDir = repoFixture('examples/community-hello');
       const buf = createBufferStreams();
       const { exitCode } = await runCli(['node', 'generic-cli', 'hello'], {
         streams: buf.streams,
         homeDir: tempHome,
-        env: { ...process.env, CLI_DEV_ADDONS: externalDir },
+        env: { ...process.env, GENERIC_CLI_DEV_ADDONS: externalDir },
       });
 
       assert.equal(exitCode, 0);
@@ -192,16 +196,16 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
 
       // 3. Link workspace SDK dependencies and compile the generated addon with native TypeScript 7 `tsc`
       symlinkSync(
-        resolve(process.cwd(), 'packages/modules/addon-manager/node_modules'),
+        repoFixture('packages/modules/addon-manager/node_modules'),
         join(tempScaffoldDir, 'node_modules'),
         'dir',
       );
-      const tscBin = resolve(process.cwd(), 'node_modules/.bin/tsc');
+      const tscBin = repoFixture('node_modules/.bin/tsc');
       execFileSync(tscBin, ['-p', join(tempScaffoldDir, 'tsconfig.json')], {
         stdio: 'pipe',
       });
 
-      // 4. Load the newly compiled addon into the CLI via CLI_DEV_ADDONS and run both Headless and TUI!
+      // 4. Load the newly compiled addon into the CLI via GENERIC_CLI_DEV_ADDONS and run both Headless and TUI!
       const execHeadlessBuf = createBufferStreams();
       const execHeadless = await runCli(
         ['node', 'generic-cli', 'deploy', 'app', 'prod-api', '--dry-run', '--json'],
@@ -209,7 +213,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
           streams: execHeadlessBuf.streams,
           isTTY: false,
           homeDir: tempHome,
-          env: { ...process.env, CLI_DEV_ADDONS: tempScaffoldDir },
+          env: { ...process.env, GENERIC_CLI_DEV_ADDONS: tempScaffoldDir },
         },
       );
       assert.equal(execHeadless.exitCode, 0);
@@ -227,7 +231,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
         {
           streams: execTuiBuf.streams,
           homeDir: tempHome,
-          env: { ...process.env, CLI_DEV_ADDONS: tempScaffoldDir },
+          env: { ...process.env, GENERIC_CLI_DEV_ADDONS: tempScaffoldDir },
         },
       );
       assert.equal(execTui.exitCode, 0);

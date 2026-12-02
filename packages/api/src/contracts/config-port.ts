@@ -1,5 +1,3 @@
-import type { CliError } from '../errors/cli-error.js';
-import type { Result } from '../fp/result.js';
 
 /**
  * Trust tiers. `builtin` and `official` are decided by the host (official

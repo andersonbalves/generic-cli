@@ -35,6 +35,16 @@ interface GlobalCliFlags {
 
 /** `require` anchored at the CLI host — used to resolve its own react/ink/SDK. */
 const hostRequire = createRequire(import.meta.url);
+/** Host package metadata — `--version` never drifts from `package.json`. */
+const HOST_PACKAGE_JSON = hostRequire('../../package.json') as { version: string };
+
+/**
+ * Stage 2 lazy TUI loader. The indirection keeps Stage 1 (this module) free of
+ * any static `../tui/*` import — oxlint enforces the boundary, and react/ink
+ * only load when a TUI route actually resolves.
+ */
+const loadTuiLauncher = (modulePath: string): Promise<typeof import('../tui/tui-launcher.js')> =>
+  import(/* webpackIgnore: true */ modulePath);
 
 export async function runCli(
   argv: readonly string[],
@@ -50,8 +60,8 @@ export async function runCli(
     env,
     cwd: options.cwd,
     homeDir: options.homeDir,
-    debugTelemetry: preScanDebugTelemetry || env['CLI_DEBUG_TELEMETRY'] === '1',
-    verbose: preScanVerbose || env['CLI_LOG_LEVEL'] === 'debug',
+    debugTelemetry: preScanDebugTelemetry || env['GENERIC_CLI_DEBUG_TELEMETRY'] === '1',
+    verbose: preScanVerbose || env['GENERIC_CLI_LOG_LEVEL'] === 'debug',
     catalog: OFFICIAL_CATALOG,
   });
 
@@ -60,7 +70,7 @@ export async function runCli(
     streams.stderr(`[WARN] ${configWarning}\n`);
   }
 
-  const devAddonDirs = (env['CLI_DEV_ADDONS'] ?? '')
+  const devAddonDirs = (env['GENERIC_CLI_DEV_ADDONS'] ?? '')
     .split(',')
     .map((dir) => dir.trim())
     .filter((dir) => dir.length > 0);
@@ -137,10 +147,10 @@ export async function runCli(
     }
   }
 
-  // 4. Dev addons (CLI_DEV_ADDONS), gated by the community policy.
+  // 4. Dev addons (GENERIC_CLI_DEV_ADDONS), gated by the community policy.
   if (devAddonDirs.length > 0) {
     if (!runtime.configStore.getCliSettings().allowCommunityAddons) {
-      warn('CLI_DEV_ADDONS ignorado pois cli.allowCommunityAddons=false em ~/.generic-cli/config.yaml.');
+      warn('GENERIC_CLI_DEV_ADDONS ignorado pois cli.allowCommunityAddons=false em ~/.generic-cli/config.yaml.');
     } else {
       for (const dir of devAddonDirs) {
         const registered = await runtime.registry.loadDevDir(dir);
@@ -165,7 +175,7 @@ export async function runCli(
     .description(
       'CLI Modular InnerSource (CommanderJS Headless + Ink Design System TUI)',
     )
-    .version('1.0.0', '-V, --version', 'Exibe a versão da CLI')
+    .version(HOST_PACKAGE_JSON.version, '-V, --version', 'Exibe a versão da CLI')
     .option('--json', 'Exibe saída estruturada em JSON (força modo headless)', false)
     .option('--no-tui', 'Desativa abertura automática da interface TUI')
     .option(
@@ -239,7 +249,7 @@ export async function runCli(
       if (effectiveTTY && globalOpts.tui !== false && !globalOpts.json && !isCI) {
         executionState.mode = 'tui';
         const candidates = runtime.registry.getSubcommandsUnderPrefix(groupPath);
-        const { launchGroupSelectorTui } = await import('../tui/tui-launcher.js');
+        const { launchGroupSelectorTui } = await loadTuiLauncher('../tui/tui-launcher.js');
         executionState.exitCode = await launchGroupSelectorTui(runtime, groupPath, candidates, {
           themeSpecifier: globalOpts.theme,
           simulateSnapshot: Boolean(globalOpts.simulateTui),
@@ -270,7 +280,7 @@ export async function runCli(
 
     if (mode === 'tui' && command.loadTui) {
       executionState.mode = 'tui';
-      const { launchCommandTui } = await import('../tui/tui-launcher.js');
+      const { launchCommandTui } = await loadTuiLauncher('../tui/tui-launcher.js');
       executionState.exitCode = await launchCommandTui(runtime, entry, rawInput, {
         themeSpecifier: globalOpts.theme,
         simulateSnapshot: Boolean(globalOpts.simulateTui),
@@ -386,7 +396,7 @@ export async function runCli(
 
     if (effectiveTTY && globalOpts.tui !== false && !globalOpts.json && !isCI) {
       executionState.mode = 'tui';
-      const { launchRootShellTui } = await import('../tui/tui-launcher.js');
+      const { launchRootShellTui } = await loadTuiLauncher('../tui/tui-launcher.js');
       executionState.exitCode = await launchRootShellTui(runtime, {
         themeSpecifier: globalOpts.theme,
         simulateSnapshot: Boolean(globalOpts.simulateTui),

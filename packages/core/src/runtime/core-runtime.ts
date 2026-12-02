@@ -63,7 +63,7 @@ export class CoreRuntime {
   constructor(options: CoreRuntimeOptions = {}) {
     this.env = options.env ?? process.env;
     this.cwd = options.cwd ?? process.cwd();
-    this.verbose = options.verbose ?? this.env['CLI_LOG_LEVEL'] === 'debug';
+    this.verbose = options.verbose ?? this.env['GENERIC_CLI_LOG_LEVEL'] === 'debug';
 
     this.configStore = new CliConfigStore({
       homeDir: options.homeDir,
@@ -79,7 +79,7 @@ export class CoreRuntime {
     this.catalog = options.catalog ?? [];
 
     const debugTelemetry =
-      options.debugTelemetry ?? this.env['CLI_DEBUG_TELEMETRY'] === '1';
+      options.debugTelemetry ?? this.env['GENERIC_CLI_DEBUG_TELEMETRY'] === '1';
 
     const sinks: readonly TelemetrySink[] =
       options.telemetrySinks && options.telemetrySinks.length > 0
@@ -95,7 +95,7 @@ export class CoreRuntime {
     this.registry = new AddonRegistry({
       telemetry: this.telemetry,
       trustedRegistries: this.configStore.getCliSettings().trustedRegistries,
-      isDevMode: this.env['CLI_ENV'] === 'dev' || debugTelemetry,
+      isDevMode: this.env['GENERIC_CLI_ENV'] === 'dev' || debugTelemetry,
     });
 
     this.installer = new AddonInstaller({
@@ -106,7 +106,7 @@ export class CoreRuntime {
       env: this.env,
     });
 
-    this.themeSpecifier = options.themeSpecifier ?? this.env['CLI_THEME'];
+    this.themeSpecifier = options.themeSpecifier ?? this.env['GENERIC_CLI_THEME'];
   }
 
   resolveTheme(overrideSpecifier?: string): ThemeLoadResult {

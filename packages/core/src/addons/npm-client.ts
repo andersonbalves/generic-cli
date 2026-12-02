@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CliError, ResultAsync, errAsync, okAsync, type ResultAsync as ResultAsyncType } from '@generic-cli/api';
+import { CliError, ResultAsync, errAsync, okAsync } from '@generic-cli/api';
 
 export interface NpmRunResult {
   readonly exitCode: number;

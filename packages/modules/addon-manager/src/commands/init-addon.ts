@@ -141,7 +141,7 @@ export function execute(
         `  Arquivos gerados: ${generatedFiles.length} (${input.includeTui ? 'Headless + TUI' : 'Apenas Headless'})`,
         `  Próximos passos:`,
         `    cd ${outputDir} && pnpm install && pnpm run build && pnpm test`,
-        `    CLI_DEV_ADDONS=${outputDir} generic-cli ${input.commandPath} demo`,
+        `    GENERIC_CLI_DEV_ADDONS=${outputDir} generic-cli ${input.commandPath} demo`,
       ].join('\n'),
     });
   });

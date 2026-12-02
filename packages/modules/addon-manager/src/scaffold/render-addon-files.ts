@@ -286,8 +286,8 @@ pnpm run build
 pnpm test
 
 # Testar integrado à Generic CLI sem publicar no NPM:
-CLI_DEV_ADDONS=. generic-cli --help
-CLI_DEV_ADDONS=. generic-cli ${fullCmdStr} meu-alvo
+GENERIC_CLI_DEV_ADDONS=. generic-cli --help
+GENERIC_CLI_DEV_ADDONS=. generic-cli ${fullCmdStr} meu-alvo
 \`\`\`
 `;
 

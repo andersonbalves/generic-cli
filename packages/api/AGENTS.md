@@ -13,6 +13,7 @@ Diretrizes obrigatórias para agentes de IA trabalhando neste pacote (repositór
 ## Verificação
 
 Sempre valide alterações rodando:
+
 ```bash
 pnpm --filter @generic-cli/api run build
 node --test dist/__tests__/*.test.js

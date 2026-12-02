@@ -1,3 +1,4 @@
+import { computeColumnWidths } from '@generic-cli/api';
 import React from 'react';
 import { Row } from '../layout/Row.js';
 import { Stack } from '../layout/Stack.js';
@@ -15,13 +16,7 @@ export function DataTable({
   readonly columns: readonly DataTableColumn[];
   readonly rows: ReadonlyArray<Readonly<Record<string, string | number | boolean>>>;
 }): React.ReactElement {
-  const widths = columns.map((col) => {
-    const maxCell = rows.reduce((max, row) => {
-      const val = String(row[col.key] ?? '');
-      return Math.max(max, val.length);
-    }, col.header.length);
-    return maxCell + 2;
-  });
+  const widths = computeColumnWidths({ columns, rows });
 
   return (
     <Stack gap={0}>

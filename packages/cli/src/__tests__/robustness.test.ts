@@ -84,7 +84,7 @@ describe('@generic-cli/cli Phase 2 robustness (pt-BR Commander, TUI Safety Net, 
       const res = await runCli(['node', 'generic-cli', 'brokentui', 'open', '--simulate-tui'], {
         streams: buf.streams,
         homeDir: tempHome,
-        env: { ...process.env, CLI_DEV_ADDONS: brokenDir },
+        env: { ...process.env, GENERIC_CLI_DEV_ADDONS: brokenDir },
       });
 
       assert.equal(res.exitCode, 1);

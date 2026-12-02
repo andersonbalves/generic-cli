@@ -41,18 +41,18 @@ npm install --prefix ~/.generic-cli/addons \
   <spec>
 ```
 
-| Flag | Por quê |
-| :--- | :--- |
-| `--ignore-scripts` | Addons são publicados pré-compilados; nenhum `postinstall` roda |
+| Flag                 | Por quê                                                                                                                      |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| `--ignore-scripts`   | Addons são publicados pré-compilados; nenhum `postinstall` roda                                                              |
 | `--legacy-peer-deps` | Não instala `react`/`ink`/SDK no addon home; o host redireciona esses imports para as cópias dele (instância única de React) |
-| `--save-exact` | Versão exata, atualização só via `update addon` |
+| `--save-exact`       | Versão exata, atualização só via `update addon`                                                                              |
 
 ### Origens aceitas e rejeitadas
 
-| Spec | Aceita? |
-| :--- | :--- |
-| `@acme/addon-x[@versão]` | sim (registry) |
-| `./caminho/x-1.2.0.tgz` (local) | sim (origem `tarball`; capacidade `auth` sempre negada) |
+| Spec                                          | Aceita?                                                                                           |
+| :-------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `@acme/addon-x[@versão]`                      | sim (registry)                                                                                    |
+| `./caminho/x-1.2.0.tgz` (local)               | sim (origem `tarball`; capacidade `auth` sempre negada)                                           |
 | `git+…`, `github:…`, `user/repo`, `https://…` | **não** — `UNSUPPORTED_INSTALL_SOURCE` (toda instalação passa pelo pipeline de CI/CD do registry) |
 
 ## Comunidade sem `--trust`
@@ -89,16 +89,16 @@ generic-cli config addon-permissions @acme/addon-x --revoke-auth  # revoga auth
 
 Capacidades na v1: `auth` (broker — o addon nunca vê o token) e `env` (allow-list declarada no manifesto). Política default:
 
-| Nível / origem | `auth` | `env` |
-| :--- | :--- | :--- |
-| `builtin` | automático | automático (declarado) |
-| `official` / registry | automático | automático (declarado) |
+| Nível / origem         | `auth`                 | `env`                  |
+| :--------------------- | :--------------------- | :--------------------- |
+| `builtin`              | automático             | automático (declarado) |
+| `official` / registry  | automático             | automático (declarado) |
 | `community` / registry | confirmação do usuário | confirmação do usuário |
-| `community` / tarball | **negado** | confirmação do usuário |
+| `community` / tarball  | **negado**             | confirmação do usuário |
 
 ## Desenvolvendo addons sem publicar
 
-1. **Addon de dev (código-fonte):** `CLI_DEV_ADDONS=./meu-addon generic-cli …` — carrega o manifesto direto do diretório (origem `local`, `community`). Continua disponível e é a porta usada pelo teste anti-drift do scaffolder.
+1. **Addon de dev (código-fonte):** `GENERIC_CLI_DEV_ADDONS=./meu-addon generic-cli …` — carrega o manifesto direto do diretório (origem `local`, `community`). Continua disponível e é a porta usada pelo teste anti-drift do scaffolder.
 2. **Simulando o registry corporativo (Verdaccio):**
    ```bash
    npx verdaccio -l 4873
