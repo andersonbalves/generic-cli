@@ -174,7 +174,9 @@ export function execute(
 }
 `;
 
-  const manifestFileContent = `import { CURRENT_API_VERSION, defineCommand, defineAddon } from '@generic-cli/api';
+  const manifestFileContent = `import { CURRENT_API_VERSION, defineCommand, defineAddon${
+    input.includeTui ? ', tuiWhenMissingArgs' : ''
+  } } from '@generic-cli/api';
 
 /**
  * Estágio 1 — Manifesto Puro:
@@ -208,20 +210,13 @@ export const ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest
       options: [
         {
           flags: '-d, --dry-run',
-          name: 'dryRun',
           description: 'Simula a execução sem persistir efeitos colaterais',
           defaultValue: false,
         },
       ],${
         input.includeTui
           ? `
-      resolveMode: (rawInput, env) => {
-        const hasTarget = Boolean(rawInput.args['target']);
-        if (!hasTarget && env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput) {
-          return 'tui';
-        }
-        return 'headless';
-      },`
+      resolveMode: tuiWhenMissingArgs(['target']),`
           : ''
       }
       loadHeadless: () => import('../commands/${cmdSlug}.js'),${

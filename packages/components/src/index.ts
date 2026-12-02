@@ -22,6 +22,7 @@ export * from './data-display/Spinner.js';
 export * from './data-display/DataTable.js';
 export * from './data-display/TreeView.js';
 
+export * from './inputs/viewport-window.js';
 export * from './inputs/SelectList.js';
 export * from './inputs/MultiSelectList.js';
 export * from './inputs/TextInput.js';

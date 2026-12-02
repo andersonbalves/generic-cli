@@ -43,7 +43,8 @@ export async function runCli(
   const env = options.env ?? process.env;
   const streams = options.streams ?? DEFAULT_STREAMS;
   const preScanDebugTelemetry = argv.includes('--debug-telemetry');
-  const preScanVerbose = argv.includes('--verbose') || argv.includes('-v');
+  // Only pre-scan `--verbose` (never `-v`, which an addon may bind for itself).
+  const preScanVerbose = argv.includes('--verbose');
 
   const runtime = new CoreRuntime({
     env,
@@ -190,9 +191,10 @@ export async function runCli(
   const resolveExecutionEnv = (
     globalOpts: GlobalCliFlags,
   ): { effectiveTTY: boolean; isCI: boolean; execEnv: ExecutionEnv } => {
-    const effectiveTTY =
-      Boolean(globalOpts.simulateTui) || (options.isTTY ?? Boolean(process.stdout.isTTY));
-    const isCI = env['CI'] === 'true' || env['CI'] === '1';
+    const nativeTTY = Boolean(process.stdout.isTTY) && Boolean(process.stdin.isTTY);
+    const effectiveTTY = Boolean(globalOpts.simulateTui) || (options.isTTY ?? nativeTTY);
+    const rawCi = env['CI']?.trim().toLowerCase() ?? '';
+    const isCI = rawCi.length > 0 && rawCi !== 'false' && rawCi !== '0';
     return {
       effectiveTTY,
       isCI,
@@ -201,6 +203,7 @@ export async function runCli(
         isCI,
         forceNoTui: globalOpts.tui === false,
         jsonOutput: Boolean(globalOpts.json),
+        simulateTui: Boolean(globalOpts.simulateTui),
       },
     };
   };
@@ -319,7 +322,10 @@ export async function runCli(
 
     if (command.args) {
       for (const argDef of command.args) {
-        const bracketed = argDef.required ? `<${argDef.name}>` : `[${argDef.name}]`;
+        const suffix = argDef.variadic ? '...' : '';
+        const bracketed = argDef.required
+          ? `<${argDef.name}${suffix}>`
+          : `[${argDef.name}${suffix}]`;
         leafCmd.argument(bracketed, argDef.description);
       }
     }
@@ -354,10 +360,14 @@ export async function runCli(
         unknown
       >;
 
-      const mappedArgs: Record<string, string | undefined> = {};
+      const mappedArgs: Record<string, string | readonly string[] | undefined> = {};
       command.args?.forEach((argDef, idx) => {
         const val = actionParams[idx];
-        mappedArgs[argDef.name] = typeof val === 'string' ? val : undefined;
+        if (argDef.variadic && Array.isArray(val)) {
+          mappedArgs[argDef.name] = val.map((item) => String(item));
+        } else {
+          mappedArgs[argDef.name] = typeof val === 'string' ? val : undefined;
+        }
       });
 
       const rawInput: RawCommandInput = {

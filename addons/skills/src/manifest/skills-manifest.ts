@@ -1,4 +1,10 @@
-import { CURRENT_API_VERSION, defineCommand, defineAddon } from '@generic-cli/api';
+import {
+  CURRENT_API_VERSION,
+  defineAddon,
+  defineCommand,
+  tuiWhenFlag,
+  tuiWhenMissingArgs,
+} from '@generic-cli/api';
 
 export const skillsManifest = defineAddon({
   id: '@generic-cli/addon-skills',
@@ -38,26 +44,17 @@ export const skillsManifest = defineAddon({
       options: [
         {
           flags: '-s, --scope <scope>',
-          name: 'scope',
-          description: 'Escopo de instalação (local ou global)',
-          defaultValue: 'local',
+          description: 'Escopo de instalação (local ou global; padrão vem de config.defaultScope)',
           choices: ['local', 'global'],
         },
         {
           flags: '-a, --agent <agent>',
-          name: 'agent',
           description: 'Agente alvo (agy, claude ou cursor)',
           defaultValue: 'agy',
           choices: ['agy', 'claude', 'cursor'],
         },
       ],
-      resolveMode: (input, env) => {
-        const hasSkillArg = Boolean(input.args['skillName']);
-        if (!hasSkillArg && env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput) {
-          return 'tui';
-        }
-        return 'headless';
-      },
+      resolveMode: tuiWhenMissingArgs(['skillName']),
       loadHeadless: () => import('../commands/install-skill.js'),
       loadTui: () => import('../tui/InstallSkillView.js'),
     }),
@@ -84,10 +81,7 @@ export const skillsManifest = defineAddon({
           defaultValue: false,
         },
       ],
-      resolveMode: (input, env) =>
-        Boolean(input.options['interactive']) && env.isTTY && !env.forceNoTui
-          ? 'tui'
-          : 'headless',
+      resolveMode: tuiWhenFlag('interactive'),
       loadHeadless: () => import('../commands/list-skills.js'),
       loadTui: () => import('../tui/ListSkillsView.js'),
     }),

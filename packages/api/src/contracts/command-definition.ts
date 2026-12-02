@@ -6,11 +6,14 @@ export interface ArgDescriptor {
   readonly name: string;
   readonly description: string;
   readonly required?: boolean;
+  /** When true, collects multiple positional values (`<name...>` / `[name...]`) as `readonly string[]`. */
+  readonly variadic?: boolean;
 }
 
 export interface OptionDescriptor {
   readonly flags: string;
-  readonly name: string;
+  /** Optional legacy metadata; Commander derives option property names directly from `flags`. */
+  readonly name?: string;
   readonly description: string;
   readonly defaultValue?: string | boolean;
   readonly choices?: readonly string[];
@@ -21,12 +24,13 @@ export interface ExecutionEnv {
   readonly isCI: boolean;
   readonly forceNoTui: boolean;
   readonly jsonOutput: boolean;
+  readonly simulateTui?: boolean;
 }
 
 export type ExecutionMode = 'headless' | 'tui';
 
 export interface RawCommandInput {
-  readonly args: Readonly<Record<string, string | undefined>>;
+  readonly args: Readonly<Record<string, string | readonly string[] | undefined>>;
   readonly options: Readonly<Record<string, unknown>>;
   readonly signal?: AbortSignal;
 }

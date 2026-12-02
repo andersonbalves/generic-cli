@@ -1,4 +1,4 @@
-import { CURRENT_API_VERSION } from '@generic-cli/api';
+import { CURRENT_API_VERSION, tuiWhenInteractive } from '@generic-cli/api';
 import { definePlatformModule } from '@generic-cli/platform-api';
 
 /**
@@ -19,8 +19,7 @@ export const configManagerManifest = definePlatformModule({
         'Gerencia preferências da CLI (~/.generic-cli/config.yaml) e temas customizados',
       description:
         'Gerencia configurações da CLI em ~/.generic-cli/config.yaml e descobre temas em ~/.generic-cli/themes/*.yaml, preservando raízes YAML por nome de addon.',
-      resolveMode: (_input, env) =>
-        env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput ? 'tui' : 'headless',
+      resolveMode: tuiWhenInteractive(),
       loadHeadless: () => import('../commands/config-show.js'),
       loadTui: () => import('../tui/ConfigManagerView.js'),
     },
@@ -83,6 +82,31 @@ export const configManagerManifest = definePlatformModule({
         },
       ],
       loadHeadless: () => import('../commands/config-addon-permissions.js'),
+    },
+    {
+      path: ['config', 'addon', 'show'],
+      summary: 'Exibe as configurações efetivas e campos declarados de um addon',
+      args: [{ name: 'addonId', description: 'ID do addon (ex: @generic-cli/addon-skills)', required: true }],
+      loadHeadless: () => import('../commands/config-addon.js').then((m) => ({ execute: m.executeShow })),
+    },
+    {
+      path: ['config', 'addon', 'get'],
+      summary: 'Lê o valor efetivo de um campo de configuração de um addon',
+      args: [
+        { name: 'addonId', description: 'ID do addon', required: true },
+        { name: 'key', description: 'Nome do campo declarado em configFields', required: true },
+      ],
+      loadHeadless: () => import('../commands/config-addon.js').then((m) => ({ execute: m.executeGet })),
+    },
+    {
+      path: ['config', 'addon', 'set'],
+      summary: 'Define um campo de configuração de um addon (segredos vão para secrets.yaml 0600)',
+      args: [
+        { name: 'addonId', description: 'ID do addon', required: true },
+        { name: 'key', description: 'Nome do campo declarado em configFields', required: true },
+        { name: 'value', description: 'Valor a salvar (validado contra configFields)', required: true },
+      ],
+      loadHeadless: () => import('../commands/config-addon.js').then((m) => ({ execute: m.executeSet })),
     },
     {
       path: ['config', 'reset'],

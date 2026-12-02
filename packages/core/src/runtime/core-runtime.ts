@@ -12,6 +12,7 @@ import {
 } from '@generic-cli/api';
 import type { CatalogEntry, PlatformContext } from '@generic-cli/platform-api';
 import { createAuthService } from '../auth/auth-service.js';
+import { AddonSecretsStore } from '../config/addon-secrets-store.js';
 import { CliConfigStore } from '../config/cli-config-store.js';
 import { createConfigPort } from '../config/create-config-port.js';
 import { StructuredLogger } from '../logging/structured-logger.js';
@@ -47,6 +48,7 @@ export interface CoreRuntimeOptions {
 
 export class CoreRuntime {
   readonly configStore: CliConfigStore;
+  readonly secretsStore: AddonSecretsStore;
   readonly outbox: OutboxDispatcher;
   readonly telemetry: TelemetryCollector;
   readonly registry: AddonRegistry;
@@ -67,6 +69,7 @@ export class CoreRuntime {
       homeDir: options.homeDir,
       env: this.env,
     });
+    this.secretsStore = new AddonSecretsStore(this.configStore.paths.secretsPath);
 
     this.outbox = new OutboxDispatcher(this.configStore.paths.outboxDir, {
       verbose: this.verbose,
@@ -211,6 +214,8 @@ export class CoreRuntime {
         origin: addon.origin,
         grantedPermissions: granted,
         configStore: this.configStore,
+        secretsStore: this.secretsStore,
+        configFields: addon.manifest.configFields,
         env: this.env,
         cwd: this.cwd,
         auditHooks: {
@@ -263,7 +268,11 @@ export class CoreRuntime {
       config: base.config,
       platform: {
         addons: buildAddonAdminPort(this.installer, this.configStore),
-        settings: buildSettingsAdminPort(this.configStore),
+        settings: buildSettingsAdminPort(
+          this.configStore,
+          this.secretsStore,
+          this.registry,
+        ),
         catalog: this.catalog,
       },
     };

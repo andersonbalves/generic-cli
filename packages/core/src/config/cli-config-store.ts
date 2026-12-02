@@ -196,6 +196,61 @@ export class CliConfigStore {
     return result;
   }
 
+  /**
+   * Persists a single non-secret setting under the addon's root key in
+   * `~/.generic-cli/config.yaml`, preserving comments and all other roots.
+   */
+  setAddonRootSetting(
+    addonId: string,
+    key: string,
+    value: unknown,
+  ): Result<void, CliError> {
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
+
+    if (addonId === 'cli') {
+      return err(
+        CliError.validation(
+          'RESERVED_CONFIG_ROOT',
+          'A raiz "cli" é reservada para preferências globais da CLI.',
+        ),
+      );
+    }
+
+    let doc: Document;
+    try {
+      if (existsSync(this.configPath)) {
+        doc = parseDocument(readFileSync(this.configPath, 'utf8'));
+        if (doc.toJS() === null || typeof doc.toJS() !== 'object') {
+          doc = parseDocument('');
+        }
+      } else {
+        doc = parseDocument('');
+      }
+    } catch {
+      doc = parseDocument('');
+    }
+
+    if (!doc.has('cli')) {
+      doc.set('cli', this.cliSettings);
+    }
+    doc.setIn([addonId, key], value);
+
+    const saved = atomicWriteYaml(this.configPath, `${doc.toString()}`);
+    if (saved.isErr()) return err(saved.error);
+
+    const prevSection = this.addonRootSections[addonId];
+    const prevObj =
+      prevSection && typeof prevSection === 'object' && !Array.isArray(prevSection)
+        ? (prevSection as Record<string, unknown>)
+        : {};
+    this.addonRootSections[addonId] = {
+      ...prevObj,
+      [key]: value,
+    };
+    return ok(undefined);
+  }
+
   listAvailableThemeNames(): readonly string[] {
     const discovered = discoverUserThemes(this.themesDir);
     const names = new Set<string>([

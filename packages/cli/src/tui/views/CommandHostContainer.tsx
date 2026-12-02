@@ -1,4 +1,4 @@
-import type { RawCommandInput, TuiViewProps } from '@generic-cli/api';
+import type { ArgDescriptor, RawCommandInput, TuiViewProps } from '@generic-cli/api';
 import {
   AddonErrorBoundary,
   DataTable,
@@ -7,6 +7,7 @@ import {
   Stack,
   StatusAlert,
   Text,
+  TextInput,
   useCancelableAction,
   useKeyboard,
   useKeymap,
@@ -21,6 +22,20 @@ export interface CommandHostContainerProps {
   readonly onComplete: (exitCode: number) => void;
 }
 
+function getMissingRequiredArgs(
+  args: readonly ArgDescriptor[] | undefined,
+  provided: RawCommandInput['args'],
+): readonly ArgDescriptor[] {
+  if (!args || args.length === 0) return [];
+  return args.filter((arg) => {
+    if (!arg.required) return false;
+    const val = provided[arg.name];
+    if (val === undefined) return true;
+    if (typeof val === 'string') return val.trim().length === 0;
+    return val.length === 0;
+  });
+}
+
 export function CommandHostContainer({
   runtime,
   entry,
@@ -29,6 +44,36 @@ export function CommandHostContainer({
 }: CommandHostContainerProps): React.ReactElement {
   const { requestExit } = useKeymap();
   const { runCancelable } = useCancelableAction();
+
+  // When launched from the root shell / group selector without required args,
+  // collect them interactively before running the headless command.
+  const missingRequiredArgs = useMemo(
+    () =>
+      entry.command.loadTui
+        ? []
+        : getMissingRequiredArgs(entry.command.args, rawInput.args),
+    [entry.command.args, entry.command.loadTui, rawInput.args],
+  );
+
+  const [collectedArgs, setCollectedArgs] = useState<
+    Record<string, string | readonly string[]>
+  >({});
+  const [argStepIndex, setArgStepIndex] = useState(0);
+  const [currentArgValue, setCurrentArgValue] = useState('');
+
+  const collectingArgs = argStepIndex < missingRequiredArgs.length;
+
+  const effectiveInput = useMemo<RawCommandInput>(
+    () =>
+      Object.keys(collectedArgs).length === 0
+        ? rawInput
+        : {
+            ...rawInput,
+            args: { ...rawInput.args, ...collectedArgs },
+          },
+    [rawInput, collectedArgs],
+  );
+
   const [LoadedView, setLoadedView] = useState<
     ((props: TuiViewProps) => React.ReactElement) | null
   >(null);
@@ -51,6 +96,8 @@ export function CommandHostContainer({
   });
 
   useEffect(() => {
+    if (collectingArgs) return;
+
     let active = true;
     const load = async () => {
       if (entry.command.loadTui) {
@@ -81,7 +128,7 @@ export function CommandHostContainer({
         }
       } else {
         const outcome = await runCancelable(entry.key, (signal) =>
-          runtime.executeHeadless(entry, rawInput, { signal }),
+          runtime.executeHeadless(entry, effectiveInput, { signal }),
         );
         if (!active) return;
         if (outcome.cancelled) {
@@ -109,7 +156,7 @@ export function CommandHostContainer({
     return () => {
       active = false;
     };
-  }, [entry, rawInput, runtime, onComplete, runCancelable]);
+  }, [collectingArgs, entry, effectiveInput, runtime, onComplete, runCancelable]);
 
   const ctx = useMemo(
     () =>
@@ -118,6 +165,48 @@ export function CommandHostContainer({
         : runtime.createAddonContext(entry.addon),
     [entry.addon, runtime],
   );
+
+  if (collectingArgs) {
+    const activeArg = missingRequiredArgs[argStepIndex]!;
+    const handleArgSubmit = (val: string) => {
+      const trimmed = val.trim();
+      const parsedVal: string | readonly string[] = activeArg.variadic
+        ? trimmed.split(/\s+/).filter(Boolean)
+        : trimmed;
+      setCollectedArgs((prev) => ({ ...prev, [activeArg.name]: parsedVal }));
+      setCurrentArgValue('');
+      setArgStepIndex((i) => i + 1);
+    };
+
+    return (
+      <Stack gap={1} paddingY={1}>
+        <Panel
+          title={`Argumentos de "${entry.key}" (${argStepIndex + 1}/${missingRequiredArgs.length})`}
+          subtitle={entry.addon.manifest.id}
+          borderColor="border.focus"
+        >
+          <Text color="fg.secondary">{activeArg.description}</Text>
+          <TextInput
+            label={activeArg.variadic ? `${activeArg.name}...` : activeArg.name}
+            placeholder={
+              activeArg.variadic
+                ? 'Informe um ou mais valores separados por espaço'
+                : `Valor obrigatório para <${activeArg.name}>`
+            }
+            value={currentArgValue}
+            onChange={setCurrentArgValue}
+            validate={(v) =>
+              v.trim().length === 0
+                ? `O argumento <${activeArg.name}> é obrigatório.`
+                : null
+            }
+            onSubmit={handleArgSubmit}
+          />
+        </Panel>
+        <KeyHintBar hints={[{ keyLabel: 'Enter', action: 'Confirmar' }]} />
+      </Stack>
+    );
+  }
 
   if (LoadedView) {
     return (
@@ -135,7 +224,7 @@ export function CommandHostContainer({
       >
         <LoadedView
           ctx={ctx}
-          rawInput={rawInput}
+          rawInput={effectiveInput}
           onExit={(code = 0) => onComplete(code)}
         />
       </AddonErrorBoundary>

@@ -1,9 +1,12 @@
 import type {
+  AddonConfigFieldDescriptor,
+  AddonOrigin,
   ConfigPort,
   GrantedPermissions,
-  AddonOrigin,
   TrustTier,
 } from '@generic-cli/api';
+import type { AddonSecretsStore } from './addon-secrets-store.js';
+import { resolveValidatedAddonSettings } from './addon-settings-validator.js';
 import type { CliConfigStore } from './cli-config-store.js';
 
 export interface ConfigPortAuditHooks {
@@ -17,6 +20,8 @@ export function createConfigPort(options: {
   readonly origin?: AddonOrigin;
   readonly grantedPermissions: GrantedPermissions;
   readonly configStore: CliConfigStore;
+  readonly secretsStore?: AddonSecretsStore;
+  readonly configFields?: readonly AddonConfigFieldDescriptor[];
   readonly env?: NodeJS.ProcessEnv;
   readonly cwd?: string;
   readonly auditHooks?: ConfigPortAuditHooks;
@@ -49,7 +54,18 @@ export function createConfigPort(options: {
         showFarewell: full.showFarewell,
       };
     },
-    getAddonSettings: <T extends Record<string, unknown>>() =>
-      options.configStore.getAddonRootSettings<T>(options.addonId),
+    getAddonSettings: <T extends Record<string, unknown>>() => {
+      const rawConfig = options.configStore.getAddonRootSettings<Record<string, unknown>>(
+        options.addonId,
+      );
+      const rawSecrets = options.secretsStore
+        ? options.secretsStore.getAddonSecrets(options.addonId)
+        : {};
+      return resolveValidatedAddonSettings<T>(
+        rawConfig,
+        rawSecrets,
+        options.configFields,
+      );
+    },
   };
 }

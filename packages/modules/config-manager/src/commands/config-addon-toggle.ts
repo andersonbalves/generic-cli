@@ -37,12 +37,16 @@ export function executeEnable(
   ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): Result<HeadlessOutput<AddonToggleData>, CliError> {
-  return toggle(ctx, rawInput.args['packageName'] ?? '', true, 'ativado');
+  const pkg =
+    typeof rawInput.args['packageName'] === 'string' ? rawInput.args['packageName'] : '';
+  return toggle(ctx, pkg, true, 'ativado');
 }
 
 export function executeDisable(
   ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): Result<HeadlessOutput<AddonToggleData>, CliError> {
-  return toggle(ctx, rawInput.args['packageName'] ?? '', false, 'desativado');
+  const pkg =
+    typeof rawInput.args['packageName'] === 'string' ? rawInput.args['packageName'] : '';
+  return toggle(ctx, pkg, false, 'desativado');
 }

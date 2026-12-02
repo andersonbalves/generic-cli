@@ -12,5 +12,6 @@ export * from './contracts/config-port.js';
 export * from './contracts/addon-permissions.js';
 export * from './contracts/addon-context.js';
 export * from './contracts/command-definition.js';
+export * from './contracts/resolve-mode-helpers.js';
 export * from './contracts/command-namespace.js';
 export * from './contracts/addon-manifest.js';

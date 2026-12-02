@@ -31,8 +31,11 @@ export interface KeymapContextValue {
   readonly canNavigateBack: boolean;
   readonly canQuitWithQ: boolean;
   readonly isTextInputFocused: boolean;
+  /** ID of the single currently focused text input (prevents two inputs receiving the same keystroke). */
+  readonly focusedInputId: string | null;
   readonly registerCancelableAction: (entry: ActiveCancelableEntry) => () => void;
   readonly pushBackHandler: (handler: () => void) => () => void;
+  readonly claimTextInputFocus: (inputId: string) => () => void;
   readonly setTextInputFocused: (focused: boolean) => void;
   readonly requestExit: (code?: number) => void;
 }
@@ -47,8 +50,10 @@ export const DEFAULT_KEYMAP_CONTEXT: KeymapContextValue = {
   canNavigateBack: false,
   canQuitWithQ: false,
   isTextInputFocused: false,
+  focusedInputId: null,
   registerCancelableAction: () => () => {},
   pushBackHandler: () => () => {},
+  claimTextInputFocus: () => () => {},
   setTextInputFocused: () => {},
   requestExit: () => {},
 };
@@ -113,7 +118,40 @@ export function KeymapProvider({
   >([]);
   const [activeActionLabel, setActiveActionLabel] = useState<string | null>(null);
   const [backCount, setBackCount] = useState(0);
-  const [isTextInputFocused, setTextInputFocusedState] = useState(false);
+  const [focusedInputId, setFocusedInputId] = useState<string | null>(null);
+  const isTextInputFocused = focusedInputId !== null;
+
+  const focusedInputStackRef = useRef<string[]>([]);
+
+  const claimTextInputFocus = useCallback((inputId: string) => {
+    const without = focusedInputStackRef.current.filter((id) => id !== inputId);
+    focusedInputStackRef.current = [...without, inputId];
+    setFocusedInputId(inputId);
+    return () => {
+      focusedInputStackRef.current = focusedInputStackRef.current.filter(
+        (id) => id !== inputId,
+      );
+      const next =
+        focusedInputStackRef.current[focusedInputStackRef.current.length - 1] ?? null;
+      setFocusedInputId(next);
+    };
+  }, []);
+
+  const setTextInputFocusedState = useCallback((focused: boolean) => {
+    if (focused) {
+      const legacyId = '__legacy_text_input__';
+      const without = focusedInputStackRef.current.filter((id) => id !== legacyId);
+      focusedInputStackRef.current = [...without, legacyId];
+      setFocusedInputId(legacyId);
+    } else {
+      focusedInputStackRef.current = focusedInputStackRef.current.filter(
+        (id) => id !== '__legacy_text_input__',
+      );
+      const next =
+        focusedInputStackRef.current[focusedInputStackRef.current.length - 1] ?? null;
+      setFocusedInputId(next);
+    }
+  }, []);
 
   const backStackRef = useRef<Array<() => void>>([]);
   const cancelableStackRef = useRef<ActiveCancelableEntry[]>([]);
@@ -274,8 +312,10 @@ export function KeymapProvider({
       canNavigateBack: backCount > 0,
       canQuitWithQ,
       isTextInputFocused,
+      focusedInputId,
       registerCancelableAction,
       pushBackHandler,
+      claimTextInputFocus,
       setTextInputFocused: setTextInputFocusedState,
       requestExit,
     }),
@@ -289,8 +329,11 @@ export function KeymapProvider({
       backCount,
       canQuitWithQ,
       isTextInputFocused,
+      focusedInputId,
       registerCancelableAction,
       pushBackHandler,
+      claimTextInputFocus,
+      setTextInputFocusedState,
       requestExit,
     ],
   );

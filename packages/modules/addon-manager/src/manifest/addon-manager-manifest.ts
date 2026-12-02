@@ -1,4 +1,8 @@
-import { CURRENT_API_VERSION } from '@generic-cli/api';
+import {
+  CURRENT_API_VERSION,
+  canOpenTui,
+  tuiWhenMissingArgs,
+} from '@generic-cli/api';
 import { definePlatformModule } from '@generic-cli/platform-api';
 
 /**
@@ -71,10 +75,7 @@ export const addonManagerManifest = definePlatformModule({
       ],
       resolveMode: (input, env) => {
         const hasPkg = Boolean(input.args['packageName'] || input.options['package']);
-        if (!hasPkg && env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput) {
-          return 'tui';
-        }
-        return 'headless';
+        return !hasPkg && canOpenTui(env) ? 'tui' : 'headless';
       },
       loadHeadless: () => import('../commands/init-addon.js'),
       loadTui: () => import('../tui/InitAddonWizardView.js'),
@@ -108,13 +109,7 @@ export const addonManagerManifest = definePlatformModule({
           description: 'Sobrescreve o registry npm para esta instalação (ex.: Verdaccio local)',
         },
       ],
-      resolveMode: (input, env) => {
-        const hasPkg = Boolean(input.args['packageName']);
-        if (!hasPkg && env.isTTY && !env.isCI && !env.forceNoTui && !env.jsonOutput) {
-          return 'tui';
-        }
-        return 'headless';
-      },
+      resolveMode: tuiWhenMissingArgs(['packageName']),
       loadHeadless: () => import('../commands/install-addon.js'),
       loadTui: () => import('../tui/InstallAddonView.js'),
     }),

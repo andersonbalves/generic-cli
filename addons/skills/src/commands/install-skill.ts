@@ -38,9 +38,13 @@ export function execute(
       return err(CliError.cancelled());
     }
 
+    const addonSettings = ctx.config.getAddonSettings<{
+      defaultScope?: 'local' | 'global';
+    }>();
+
     const candidate = {
       skillName: rawInput.args['skillName'],
-      scope: rawInput.options['scope'] ?? 'local',
+      scope: rawInput.options['scope'] ?? addonSettings.defaultScope ?? 'local',
       agent: rawInput.options['agent'] ?? 'agy',
     };
 

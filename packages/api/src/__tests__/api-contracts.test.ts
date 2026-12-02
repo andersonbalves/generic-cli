@@ -10,6 +10,9 @@ import {
   okAsync,
   parseSchema,
   safeTry,
+  tuiWhenFlag,
+  tuiWhenInteractive,
+  tuiWhenMissingArgs,
 } from '../index.js';
 import { createTestContext } from '../testing.js';
 
@@ -96,5 +99,43 @@ describe('@generic-cli/api domain contracts', () => {
     };
     assert.equal(shortcut.key, 's');
     assert.equal(CURRENT_API_VERSION, 3);
+  });
+
+  it('provides resolveMode helpers and checks auth session scopes', async () => {
+    const ttyEnv = { isTTY: true, isCI: false, forceNoTui: false, jsonOutput: false };
+    const ciEnv = { isTTY: true, isCI: true, forceNoTui: false, jsonOutput: false };
+    const simEnv = {
+      isTTY: true,
+      isCI: false,
+      forceNoTui: false,
+      jsonOutput: false,
+      simulateTui: true,
+    };
+
+    const byMissing = tuiWhenMissingArgs(['target']);
+    assert.equal(byMissing({ args: {}, options: {} }, ttyEnv), 'tui');
+    assert.equal(byMissing({ args: { target: 'app' }, options: {} }, ttyEnv), 'headless');
+    assert.equal(byMissing({ args: {}, options: {} }, ciEnv), 'headless');
+    assert.equal(byMissing({ args: { target: 'app' }, options: {} }, simEnv), 'tui');
+
+    const byFlag = tuiWhenFlag('interactive');
+    assert.equal(byFlag({ args: {}, options: { interactive: false } }, ttyEnv), 'headless');
+    assert.equal(byFlag({ args: {}, options: { interactive: true } }, ttyEnv), 'tui');
+    assert.equal(byFlag({ args: {}, options: {} }, simEnv), 'tui');
+
+    const alwaysTui = tuiWhenInteractive();
+    assert.equal(alwaysTui({ args: {}, options: {} }, ttyEnv), 'tui');
+    assert.equal(alwaysTui({ args: {}, options: {} }, ciEnv), 'headless');
+
+    const ctx = createTestContext();
+    const okScope = await ctx.auth.requireSession({ scopes: ['skills:read'] });
+    assert.equal(okScope.isOk(), true);
+
+    const missingScope = await ctx.auth.requireSession({ scopes: ['admin:root'] });
+    assert.equal(missingScope.isErr(), true);
+    if (missingScope.isErr()) {
+      assert.equal(missingScope.error.code, 'INSUFFICIENT_SCOPES');
+      assert.equal(missingScope.error.exitCode, 3);
+    }
   });
 });

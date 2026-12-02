@@ -44,11 +44,12 @@ const ArgSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
   required: z.boolean().optional(),
+  variadic: z.boolean().optional(),
 });
 
 const OptionSchema = z.object({
   flags: z.string().min(1),
-  name: z.string().min(1),
+  name: z.string().min(1).optional(),
   description: z.string(),
   defaultValue: z.union([z.string(), z.boolean()]).optional(),
   choices: z.array(z.string()).optional(),
@@ -366,6 +367,10 @@ export class AddonRegistry {
 
   listCommands(): readonly ResolvedCommandEntry[] {
     return Array.from(this.leafCommands.values());
+  }
+
+  getAddon(id: string): RegisteredAddon | undefined {
+    return this.addons.get(id);
   }
 
   getEntryByKey(key: string): ResolvedCommandEntry | undefined {

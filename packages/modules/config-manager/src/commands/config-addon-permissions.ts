@@ -23,7 +23,8 @@ export function execute(
   ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): Result<HeadlessOutput<AddonPermissionsData>, CliError> {
-  const packageName = rawInput.args['packageName'] ?? '';
+  const packageName =
+    typeof rawInput.args['packageName'] === 'string' ? rawInput.args['packageName'] : '';
   // Commander maps `--grant-auth` to `grantAuth` in the parsed options object.
   const grantAuth = rawInput.options['grantAuth'] === true;
   const revokeAuth = rawInput.options['revokeAuth'] === true;

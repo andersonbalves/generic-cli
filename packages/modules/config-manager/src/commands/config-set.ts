@@ -18,8 +18,8 @@ export function execute(
   ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): Result<HeadlessOutput<ConfigSetData>, CliError> {
-  const key = rawInput.args['key'] ?? '';
-  const value = rawInput.args['value'] ?? '';
+  const key = typeof rawInput.args['key'] === 'string' ? rawInput.args['key'] : '';
+  const value = typeof rawInput.args['value'] === 'string' ? rawInput.args['value'] : '';
 
   const res = ctx.platform.settings.setCliSetting(key, value);
   if (res.isErr()) return err(res.error);

@@ -36,8 +36,12 @@ export function execute(
       return err(CliError.cancelled());
     }
 
+    const argPkg =
+      typeof rawInput.args['packageName'] === 'string'
+        ? rawInput.args['packageName']
+        : undefined;
     const rawPkg =
-      rawInput.args['packageName'] ??
+      argPkg ??
       (typeof rawInput.options['package'] === 'string'
         ? rawInput.options['package']
         : undefined);

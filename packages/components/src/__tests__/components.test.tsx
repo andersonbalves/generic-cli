@@ -10,8 +10,12 @@ import {
   MultiSelectList,
   Panel,
   AddonErrorBoundary,
+  SelectList,
+  TextInput,
   ThemeProvider,
   TreeView,
+  clampIndex,
+  computeViewportWindow,
   renderTuiToString,
   useAddonShortcuts,
 } from '../index.js';
@@ -137,5 +141,39 @@ describe('@generic-cli/components modular Design System & Keymap', () => {
       </ThemeProvider>,
     );
     assert.match(out, /Tema:\s*dark/);
+  });
+
+  it('windows long SelectList views, shows group headers, and masks secret TextInput values', () => {
+    const win = computeViewportWindow(20, 0, 5);
+    assert.deepEqual(win, { start: 0, end: 5, above: 0, below: 15 });
+    assert.equal(clampIndex(99, 3), 2);
+    assert.equal(clampIndex(-2, 3), 0);
+
+    const manyItems = Array.from({ length: 12 }, (_, idx) => ({
+      id: `item-${idx}`,
+      label: `Comando ${idx}`,
+      group: idx < 6 ? 'Grupo A' : 'Grupo B',
+      value: idx,
+    }));
+
+    const listOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider>
+          <SelectList items={manyItems} maxVisible={5} searchable onSelect={() => {}} />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(listOut, /▸ Grupo A/);
+    assert.match(listOut, /↓ 7 mais abaixo/);
+
+    const secretOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider>
+          <TextInput label="API Key" value="super-secret" secret onChange={() => {}} />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(secretOut, /••••••••••••/);
+    assert.doesNotMatch(secretOut, /super-secret/);
   });
 });

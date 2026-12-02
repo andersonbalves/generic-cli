@@ -17,7 +17,7 @@ export function execute(
   ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): Result<HeadlessOutput<ConfigValueData>, CliError> {
-  const key = rawInput.args['key'] ?? '';
+  const key = typeof rawInput.args['key'] === 'string' ? rawInput.args['key'] : '';
   const settings = ctx.platform.settings.getCliSettings();
 
   if (!(key in settings)) {

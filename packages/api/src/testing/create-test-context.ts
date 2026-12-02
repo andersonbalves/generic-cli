@@ -95,7 +95,7 @@ export function createTestContext(options: TestContextOptions = {}): TestAddonCo
     auth: granted.auth
       ? {
           getSession: () => okAsync(authenticated ? defaultSession : null),
-          requireSession: () => {
+          requireSession: (reqOptions) => {
             if (!authenticated) {
               return errAsync(
                 CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
@@ -103,14 +103,36 @@ export function createTestContext(options: TestContextOptions = {}): TestAddonCo
                 }),
               );
             }
+            const missing = (reqOptions?.scopes ?? []).filter(
+              (scope) => !defaultSession.scopes.includes(scope),
+            );
+            if (missing.length > 0) {
+              return errAsync(
+                CliError.auth(
+                  'INSUFFICIENT_SCOPES',
+                  `Sessão sem escopos obrigatórios: ${missing.join(', ')}.`,
+                ),
+              );
+            }
             return okAsync(defaultSession);
           },
-          withSession: (fn) => {
+          withSession: (fn, reqOptions) => {
             if (!authenticated) {
               return errAsync(
                 CliError.auth('AUTH_REQUIRED', 'Usuário não autenticado.', {
                   hint: 'Defina CLI_AUTH_TOKEN ou autentique-se antes de continuar.',
                 }),
+              );
+            }
+            const missing = (reqOptions?.scopes ?? []).filter(
+              (scope) => !defaultSession.scopes.includes(scope),
+            );
+            if (missing.length > 0) {
+              return errAsync(
+                CliError.auth(
+                  'INSUFFICIENT_SCOPES',
+                  `Sessão sem escopos obrigatórios: ${missing.join(', ')}.`,
+                ),
               );
             }
             return fn(defaultSession);
