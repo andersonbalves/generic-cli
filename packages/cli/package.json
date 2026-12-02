@@ -6,7 +6,9 @@
   "bin": {
     "generic-cli": "./dist/bin.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -20,7 +22,9 @@
   "dependencies": {
     "@generic-cli/api": "workspace:^",
     "@generic-cli/components": "workspace:^",
+    "@generic-cli/config-manager": "workspace:^",
     "@generic-cli/core": "workspace:^",
+    "@generic-cli/platform-api": "workspace:^",
     "@generic-cli/plugin-manager": "workspace:^",
     "@generic-cli/plugin-skills": "workspace:^",
     "commander": "^14.0.0",

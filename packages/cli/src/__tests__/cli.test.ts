@@ -85,10 +85,11 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
     }
   });
 
-  it('separates Official Marketplace from NPM community packages and flushes immediate audit telemetry', async () => {
+  it('separates Official Marketplace from NPM community packages in the TUI showcase', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-mkt-'));
     try {
-      // Official Marketplace TUI lists official cli-plugins + `[n] Configurar módulo NPM externo` shortcut
+      // Official Marketplace TUI lists official catalog entries + `[n]` shortcut
+      // for external npm modules (real installs are covered in plugin-lifecycle tests).
       const mktBuf = createBufferStreams();
       await runCli(['node', 'generic-cli', 'install', 'cli-plugin', '--simulate-tui'], {
         streams: mktBuf.streams,
@@ -96,20 +97,8 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       });
       assert.match(mktBuf.getStdout(), /Marketplace Oficial de Plugins/);
       assert.match(mktBuf.getStdout(), /@generic-cli\/plugin-spec-driven/);
-      assert.match(mktBuf.getStdout(), /\[n\] Configurar módulo NPM externo/);
+      assert.match(mktBuf.getStdout(), /\[n\] Instalar módulo npm externo/);
       assert.match(mktBuf.getStdout(), /Sessão encerrada com sucesso\. Até logo!/);
-
-      // Installing an unofficial NPM package with `--trust` writes immediately to critical-immediate.jsonl
-      const npmBuf = createBufferStreams();
-      const npmRes = await runCli(
-        ['node', 'generic-cli', 'install', 'cli-plugin', '@acme/custom-plugin', '--trust'],
-        { streams: npmBuf.streams, isTTY: false, homeDir: tempHome },
-      );
-      assert.equal(npmRes.exitCode, 0);
-      assert.equal(
-        existsSync(join(tempHome, 'outbox', 'critical-immediate.jsonl')),
-        true,
-      );
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
     }
@@ -200,7 +189,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
 
       // 3. Link workspace SDK dependencies and compile the generated plugin with native TypeScript 7 `tsc`
       symlinkSync(
-        resolve(process.cwd(), 'packages/plugin-manager/node_modules'),
+        resolve(process.cwd(), 'packages/modules/plugin-manager/node_modules'),
         join(tempScaffoldDir, 'node_modules'),
         'dir',
       );

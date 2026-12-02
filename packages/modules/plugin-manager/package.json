@@ -1,7 +1,7 @@
 {
   "name": "@generic-cli/plugin-manager",
   "version": "1.0.0",
-  "description": "Official plugin for managing CLI plugins (official whitelist & community)",
+  "description": "Official platform module for managing CLI plugins (real npm installs, official catalog, uninstall/update)",
   "type": "module",
   "files": ["dist"],
   "exports": {
@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@generic-cli/platform-api": "workspace:^",
     "zod": "^4.0.0"
   },
   "peerDependencies": {

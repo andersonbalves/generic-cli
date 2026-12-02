@@ -12,11 +12,9 @@ import {
 import type { CoreRuntime, ResolvedCommandEntry } from '@generic-cli/core';
 import React, { useEffect, useState } from 'react';
 import { CommandHostContainer } from './CommandHostContainer.js';
-import { ConfigManagerView } from './ConfigManagerView.js';
 
 type RootSelection =
-  | { readonly kind: 'plugin_cmd'; readonly entry: ResolvedCommandEntry }
-  | { readonly kind: 'core_config' };
+  | { readonly kind: 'plugin_cmd'; readonly entry: ResolvedCommandEntry };
 
 export function RootShellView({
   runtime,
@@ -37,10 +35,6 @@ export function RootShellView({
       setActiveSubscreen(null);
     });
   }, [activeSubscreen, pushBackHandler]);
-
-  if (activeSubscreen?.kind === 'core_config') {
-    return <ConfigManagerView runtime={runtime} />;
-  }
 
   if (activeSubscreen?.kind === 'plugin_cmd') {
     return (
@@ -68,47 +62,36 @@ export function RootShellView({
 
       <Panel
         title="Generic CLI — Plataforma Modular InnerSource"
-        subtitle={`${plugins.length} plugins ativos (lazy loaded)`}
+        subtitle={`${plugins.length + runtime.registry.listModules().length} extensões ativas (lazy loaded)`}
         borderColor="border.focus"
       >
         <Row gap={2} wrap="wrap">
-          <Text color="fg.secondary">Plugins ativos:</Text>
-          {plugins.map((p) => (
+          <Text color="fg.secondary">Extensões ativas:</Text>
+          {[...runtime.registry.listModules(), ...plugins].map((p) => (
             <Row key={p.manifest.id} gap={0}>
-              <Badge variant={p.trustTier === 'official' ? 'success' : 'warning'}>
+              <Badge variant={p.trustTier === 'community' ? 'warning' : 'success'}>
                 {p.manifest.id}
               </Badge>
               {p.compatibility.state === 'DEPRECATED' ? (
-                <Badge variant="danger">v1 DEPRECATED</Badge>
+                <Badge variant="danger">DEPRECATED</Badge>
               ) : null}
             </Row>
           ))}
         </Row>
 
-        <Text color="fg.secondary">Selecione um comando ou abra as configurações:</Text>
+        <Text color="fg.secondary">Selecione um comando:</Text>
         <SelectList<RootSelection>
-          items={[
-            ...commands.map((entry) => ({
-              id: entry.key,
-              label: entry.key,
-              badge: entry.plugin.manifest.name,
-              badgeVariant:
-                entry.plugin.trustTier === 'official'
-                  ? ('info' as const)
-                  : ('warning' as const),
-              description: entry.command.summary,
-              value: { kind: 'plugin_cmd', entry } as RootSelection,
-            })),
-            {
-              id: 'core:config',
-              label: 'config',
-              badge: 'CLI Core',
-              badgeVariant: 'brand',
-              description:
-                'Preferências da CLI (~/.generic-cli/config.yaml) e temas (~/.generic-cli/themes/)',
-              value: { kind: 'core_config' },
-            },
-          ]}
+          items={commands.map((entry) => ({
+            id: entry.key,
+            label: entry.key,
+            badge: entry.plugin.manifest.name,
+            badgeVariant:
+              entry.plugin.trustTier === 'community'
+                ? ('warning' as const)
+                : ('info' as const),
+            description: entry.command.summary,
+            value: { kind: 'plugin_cmd', entry } as RootSelection,
+          }))}
           onSelect={(item) => setActiveSubscreen(item.value)}
         />
       </Panel>

@@ -9,7 +9,6 @@ import {
 } from '@generic-cli/components';
 import type { CoreRuntime, ResolvedCommandEntry } from '@generic-cli/core';
 import React from 'react';
-import { ConfigManagerView } from './views/ConfigManagerView.js';
 import { GroupSelectorView } from './views/GroupSelectorView.js';
 import { RootShellView } from './views/RootShellView.js';
 
@@ -56,7 +55,10 @@ export async function launchCommandTui(
 
   const tuiModule = await entry.command.loadTui();
   const ViewComponent = tuiModule.View as (props: TuiViewProps) => React.ReactElement;
-  const ctx = runtime.createPluginContext(entry.plugin);
+  const ctx =
+    entry.plugin.kind === 'module'
+      ? runtime.createPlatformContext(entry.plugin)
+      : runtime.createPluginContext(entry.plugin);
   let exitCode = 0;
 
   const element = (
@@ -172,37 +174,6 @@ export async function launchRootShellTui(
             exitCode = code;
           }}
         />
-      </KeymapProvider>
-    </ThemeProvider>
-  );
-
-  if (options.simulateSnapshot) {
-    const rendered = renderTuiToString(element);
-    (options.writeStdout ?? ((t) => process.stdout.write(t)))(`${rendered}\n`);
-    printTuiFarewellIfEnabled(runtime, exitCode, options);
-    return exitCode;
-  }
-
-  await mountTui(element);
-  printTuiFarewellIfEnabled(runtime, exitCode, options);
-  return exitCode;
-}
-
-export async function launchConfigManagerTui(
-  runtime: CoreRuntime,
-  options: TuiLaunchOptions = {},
-): Promise<number> {
-  const { theme, customThemes } = runtime.resolveTheme(options.themeSpecifier);
-  let exitCode = 0;
-
-  const element = (
-    <ThemeProvider initialTheme={theme} customThemes={customThemes}>
-      <KeymapProvider
-        onExitComplete={(code) => {
-          exitCode = code;
-        }}
-      >
-        <ConfigManagerView runtime={runtime} />
       </KeymapProvider>
     </ThemeProvider>
   );

@@ -1,4 +1,4 @@
-import type { TuiViewProps } from '@generic-cli/api';
+import type { PlatformTuiViewProps } from '@generic-cli/platform-api';
 import {
   KeyHintBar,
   Panel,
@@ -18,12 +18,9 @@ import {
   type InstalledPluginResult,
   execute as installPluginHeadless,
 } from '../commands/install-plugin.js';
-import {
-  OFFICIAL_MARKETPLACE,
-  type OfficialMarketplaceEntry,
-} from '../domain/official-marketplace.js';
+import type { CatalogEntry } from '@generic-cli/platform-api';
 
-export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
+export function View({ ctx, onExit }: PlatformTuiViewProps): React.ReactElement {
   const { pushBackHandler, requestExit } = useKeymap();
   const { isRunning, runCancelable } = useCancelableAction();
 
@@ -47,7 +44,7 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
     () => [
       {
         key: 'n' as const,
-        action: 'Configurar módulo NPM externo',
+        action: 'Instalar módulo npm externo (.tgz ou registry)',
         handler: () => {
           setErrorMsg(null);
           setNpmInputMode(true);
@@ -58,19 +55,6 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
   );
 
   usePluginShortcuts(shortcuts);
-
-  useKeyboard((input, key) => {
-    if (pendingConfirmNpm && (input === 'y' || key.return)) {
-      const pkg = pendingConfirmNpm;
-      setPendingConfirmNpm(null);
-      void performInstall(pkg, true);
-    } else if (pendingConfirmNpm && input === 'n') {
-      setPendingConfirmNpm(null);
-    } else if (installed && key.return && !isRunning) {
-      onExit(0);
-      requestExit(0);
-    }
-  });
 
   const performInstall = async (packageName: string, trust: boolean) => {
     setErrorMsg(null);
@@ -85,56 +69,67 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
     if (outcome.result.isOk()) {
       setInstalled(outcome.result.value.data);
       setNpmInputMode(false);
+      setPendingConfirmNpm(null);
     } else {
       setErrorMsg(outcome.result.error.message);
     }
   };
 
+  useKeyboard((input, key) => {
+    if (pendingConfirmNpm && (input === 'y' || key.return)) {
+      const pkg = pendingConfirmNpm;
+      setPendingConfirmNpm(null);
+      void performInstall(pkg, true);
+    } else if (pendingConfirmNpm && input === 'n') {
+      setPendingConfirmNpm(null);
+    } else if (installed && key.return && !isRunning) {
+      onExit(0);
+      requestExit(0);
+    }
+  });
+
   const handleNpmSubmit = (rawPkg: string) => {
     const trimmed = rawPkg.trim();
     if (!trimmed) return;
-    if (trimmed.startsWith('@generic-cli/')) {
-      void performInstall(trimmed, true);
-    } else {
-      setNpmInputMode(false);
-      setPendingConfirmNpm(trimmed);
-    }
+    setNpmInputMode(false);
+    setPendingConfirmNpm(trimmed);
   };
 
-  const { installedPlugins } = ctx.config.getCliSettings();
-  const installedSet = new Set(installedPlugins.map((p) => p.packageName));
+  const catalog = ctx.platform.catalog;
+  const installedList = ctx.platform.plugins.list();
+  const installedMap = new Map(installedList.map((p) => [p.packageName, p]));
 
   return (
     <Stack gap={1} paddingY={1}>
       <Panel
         title="Marketplace Oficial de Plugins"
-        subtitle={ctx.pluginId}
+        subtitle={ctx.moduleId}
         borderColor="border.focus"
       >
         {isRunning ? (
-          <Spinner label="Configurando plugin... (Esc para cancelar)" />
+          <Spinner label="Instalando via npm no plugin home... (Esc para cancelar)" />
         ) : installed ? (
           <StatusAlert
             variant="success"
-            title="Plugin configurado com sucesso!"
-            message={`${installed.packageName} [${installed.trustTier} via ${installed.source}] salvo em ~/.generic-cli/config.yaml.`}
+            title="Plugin instalado com sucesso!"
+            message={`${installed.packageName} v${installed.version} [${installed.trustTier} via ${installed.origin}] instalado em ~/.generic-cli/plugins/.`}
             hint="Pressione Enter ou Esc para concluir."
           />
         ) : pendingConfirmNpm ? (
           <StatusAlert
             variant="warning"
-            title="Confirmar Módulo NPM Não-Oficial"
-            message={`O pacote NPM "${pendingConfirmNpm}" não pertence ao Marketplace Oficial.`}
-            hint="Pressione [y / Enter] para confiar e registrar em ~/.generic-cli/config.yaml, ou [Esc] para voltar."
+            title="Instalar módulo npm não-oficial?"
+            message={`O pacote "${pendingConfirmNpm}" não consta no catálogo oficial e será instalado via npm (sem scripts, sem git).`}
+            hint="Pressione [y / Enter] para confiar e instalar, ou [n / Esc] para cancelar."
           />
         ) : npmInputMode ? (
           <Stack gap={1}>
             <Text color="fg.secondary">
-              Informe o nome do módulo NPM não-oficial para configurar:
+              Nome do pacote npm (@escopo/nome[@versão]) ou caminho de um .tgz local:
             </Text>
             <TextInput
-              label="Pacote NPM"
-              placeholder="@meu-time/cli-plugin"
+              label="Pacote"
+              placeholder="@meu-time/cli-plugin@1.2.0 ou ./dist/pacote-1.2.0.tgz"
               value={npmPackageText}
               onChange={setNpmPackageText}
               onSubmit={handleNpmSubmit}
@@ -143,18 +138,18 @@ export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
         ) : (
           <Stack gap={1}>
             <Text color="fg.secondary">
-              Escolha um plugin oficial do Marketplace (alguns já vêm pré-instalados) ou pressione [n] para módulo NPM externo:
+              Escolha um plugin oficial do catálogo ou pressione [n] para instalar um módulo npm externo:
             </Text>
-            <SelectList<OfficialMarketplaceEntry>
-              items={OFFICIAL_MARKETPLACE.map((item) => {
-                const alreadyInstalled =
-                  item.preinstalled || installedSet.has(item.packageName);
+            <SelectList<CatalogEntry>
+              items={catalog.map((item) => {
+                const record = installedMap.get(item.packageName);
+                const alreadyInstalled = item.preinstalled || record !== undefined;
                 return {
                   id: item.packageName,
-                  label: `${item.packageName} (v${item.version})`,
+                  label: `${item.label} (${item.packageName})`,
                   badge: alreadyInstalled ? 'INSTALADO' : item.category,
                   badgeVariant: alreadyInstalled ? 'success' : 'brand',
-                  description: item.summary,
+                  description: item.summary ?? '',
                   value: item,
                 };
               })}

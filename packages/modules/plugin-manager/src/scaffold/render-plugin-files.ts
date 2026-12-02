@@ -1,3 +1,4 @@
+import { GOVERNED_GROUPS } from '@generic-cli/api';
 import type { LiveSdkVersions } from './introspect-sdk-versions.js';
 import {
   type ValidatedScaffoldInput,
@@ -19,8 +20,19 @@ export function renderScaffoldFiles(
   const displayName = input.displayName ?? `${pascalSlug} Plugin`;
   const description =
     input.description ?? `Plugin modular ${displayName} para Generic CLI`;
+  // Embedded user strings must survive quotes/backslashes/newlines (JSON.stringify
+  // produces a valid TS string literal for any input).
+  const displayNameLit = JSON.stringify(displayName);
+  const descriptionLit = JSON.stringify(description);
+  const packageNameLit = JSON.stringify(input.packageName);
 
   const commandSegments = input.commandPath.trim().split(/\s+/).filter(Boolean);
+  const firstSegment = commandSegments[0] ?? '';
+  // Commands outside the governed verbs need the plugin's own prefix (apiVersion 3 rule).
+  const prefixLiteral =
+    firstSegment && !GOVERNED_GROUPS.includes(firstSegment)
+      ? `\n  commandPrefix: '${firstSegment}',`
+      : '';
   const cmdSlug = commandSegments.join('-');
   const cmdPascal = toPascalCase(cmdSlug);
   const pathTupleLiteral = `[${commandSegments.map((s) => `'${s}'`).join(', ')}]`;
@@ -119,6 +131,8 @@ export interface ${cmdPascal}Result {
   readonly dryRun: boolean;
   readonly executedBy: string;
 }
+// Para exigir a sessao corporativa, declare permissions { auth: true } no
+// manifesto e adicione: const session = yield* ctx.auth.requireSession();
 
 export function execute(
   ctx: PluginContext,
@@ -138,8 +152,6 @@ export function execute(
       'INVALID_${slug.toUpperCase().replace(/-/g, '_')}_INPUT',
     );
 
-    const session = yield* ctx.auth.requireSession();
-
     ctx.logger.info('Executando ${fullCmdStr}', {
       target: input.target,
       dryRun: input.dryRun,
@@ -151,7 +163,7 @@ export function execute(
     const data: ${cmdPascal}Result = {
       target: input.target,
       dryRun: input.dryRun,
-      executedBy: session.userName,
+      executedBy: ctx.pluginId,
     };
 
     return ok({
@@ -169,15 +181,15 @@ export function execute(
  * Mantém zero imports de bibliotecas pesadas ou React/Ink no topo para garantir \`--help\` instantâneo.
  */
 export const ${pascalSlug.charAt(0).toLowerCase() + pascalSlug.slice(1)}Manifest = definePlugin({
-  id: '${input.packageName}',
-  name: '${displayName}',
+  id: ${packageNameLit},
+  name: ${displayNameLit},
   version: '0.1.0',
   apiVersion: CURRENT_API_VERSION,
-  description: '${description}',
+  description: ${descriptionLit},${prefixLiteral}
   commands: [
     defineCommand({
       path: ${pathTupleLiteral},
-      summary: '${description}',
+      summary: ${descriptionLit},
       examples: [
         ${input.includeTui ? `'generic-cli ${fullCmdStr}',\n        ` : ''}'generic-cli ${fullCmdStr} meu-alvo',
         'generic-cli ${fullCmdStr} meu-alvo --dry-run --json',
@@ -411,7 +423,7 @@ export function View({ ctx, rawInput, onExit }: TuiViewProps): React.ReactElemen
   return (
     <Stack gap={1} paddingY={1}>
       <Panel
-        title="${displayName}"
+        title={${displayNameLit}}
         subtitle={ctx.pluginId}
         borderColor="border.focus"
       >

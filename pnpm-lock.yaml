@@ -54,12 +54,18 @@ importers:
       '@generic-cli/components':
         specifier: workspace:^
         version: link:../components
+      '@generic-cli/config-manager':
+        specifier: workspace:^
+        version: link:../modules/config-manager
       '@generic-cli/core':
         specifier: workspace:^
         version: link:../core
+      '@generic-cli/platform-api':
+        specifier: workspace:^
+        version: link:../platform-api
       '@generic-cli/plugin-manager':
         specifier: workspace:^
-        version: link:../plugin-manager
+        version: link:../modules/plugin-manager
       '@generic-cli/plugin-skills':
         specifier: workspace:^
         version: link:../../plugins/skills
@@ -107,6 +113,9 @@ importers:
       '@generic-cli/api':
         specifier: workspace:^
         version: link:../api
+      '@generic-cli/platform-api':
+        specifier: workspace:^
+        version: link:../platform-api
       yaml:
         specifier: ^2.7.0
         version: 2.9.1
@@ -121,18 +130,21 @@ importers:
         specifier: ^7.0.0
         version: 7.0.2
 
-  packages/plugin-manager:
+  packages/modules/config-manager:
     dependencies:
+      '@generic-cli/platform-api':
+        specifier: workspace:^
+        version: link:../../platform-api
       zod:
         specifier: ^4.0.0
         version: 4.6.7
     devDependencies:
       '@generic-cli/api':
         specifier: workspace:^
-        version: link:../api
+        version: link:../../api
       '@generic-cli/components':
         specifier: workspace:^
-        version: link:../components
+        version: link:../../components
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
@@ -142,6 +154,47 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.3.1
+      typescript:
+        specifier: ^7.0.0
+        version: 7.0.2
+
+  packages/modules/plugin-manager:
+    dependencies:
+      '@generic-cli/platform-api':
+        specifier: workspace:^
+        version: link:../../platform-api
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+    devDependencies:
+      '@generic-cli/api':
+        specifier: workspace:^
+        version: link:../../api
+      '@generic-cli/components':
+        specifier: workspace:^
+        version: link:../../components
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      typescript:
+        specifier: ^7.0.0
+        version: 7.0.2
+
+  packages/platform-api:
+    dependencies:
+      '@generic-cli/api':
+        specifier: workspace:^
+        version: link:../api
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
       typescript:
         specifier: ^7.0.0
         version: 7.0.2

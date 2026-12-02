@@ -85,7 +85,10 @@ export function View({ ctx, rawInput, onExit }: TuiViewProps): React.ReactElemen
           signal,
         });
         if (res.isErr()) {
-          throw new Error(res.error.message);
+          // Errors become UI state (Result discipline): never throw inside
+          // a void-launched task, or the rejection escapes the host.
+          setErrorMsg(res.error.message);
+          return results;
         }
         results.push(res.value.data);
       }

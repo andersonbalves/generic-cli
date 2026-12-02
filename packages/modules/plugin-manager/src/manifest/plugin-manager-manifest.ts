@@ -1,14 +1,19 @@
-import { CURRENT_API_VERSION, defineCommand, definePlugin } from '@generic-cli/api';
+import { CURRENT_API_VERSION } from '@generic-cli/api';
+import { definePlatformModule } from '@generic-cli/platform-api';
 
-export const pluginManagerManifest = definePlugin({
+/**
+ * PlatformModule (privileged context). Registered by the host CLI itself.
+ * Stage 1 pure manifest: no heavy imports at the top — only lazy `import()`.
+ */
+export const pluginManagerManifest = definePlatformModule({
   id: '@generic-cli/plugin-manager',
   name: 'CLI Plugin Platform Manager',
   version: '1.0.0',
   apiVersion: CURRENT_API_VERSION,
   description:
-    'Módulo padrão da plataforma para gerenciar cli-plugins (Marketplace Oficial, módulos NPM externos e init cli-plugin).',
+    'Módulo padrão da plataforma para gerenciar cli-plugins (Marketplace Oficial, módulos npm externos e init cli-plugin).',
   commands: [
-    defineCommand({
+    ({
       path: ['init', 'cli-plugin'],
       summary:
         'Gera o scaffold completo de um novo plugin para a CLI (Wizard TUI interativo ou headless)',
@@ -21,7 +26,7 @@ export const pluginManagerManifest = definePlugin({
         {
           name: 'packageName',
           description:
-            'Nome do pacote NPM do novo cli-plugin (se omitido em TTY, abre Wizard interativo)',
+            'Nome do pacote npm do novo cli-plugin (se omitido em TTY, abre Wizard interativo)',
           required: false,
         },
       ],
@@ -29,7 +34,7 @@ export const pluginManagerManifest = definePlugin({
         {
           flags: '-p, --package <packageName>',
           name: 'package',
-          description: 'Nome do pacote NPM (alternativa ao argumento posicional)',
+          description: 'Nome do pacote npm (alternativa ao argumento posicional)',
         },
         {
           flags: '-n, --name <displayName>',
@@ -74,18 +79,19 @@ export const pluginManagerManifest = definePlugin({
       loadHeadless: () => import('../commands/init-cli-plugin.js'),
       loadTui: () => import('../tui/InitCliPluginWizardView.js'),
     }),
-    defineCommand({
+    ({
       path: ['install', 'cli-plugin'],
-      summary: 'Abre o Marketplace Oficial de cli-plugins na TUI ou configura módulo NPM',
+      summary: 'Instala de verdade via npm (registry ou .tgz) e registra o plugin na CLI',
       examples: [
         'generic-cli install cli-plugin',
         'generic-cli install cli-plugin @generic-cli/plugin-spec-driven',
-        'generic-cli install cli-plugin @foo/custom-plugin --trust',
+        'generic-cli install cli-plugin @acme/custom-plugin --trust',
+        'generic-cli install cli-plugin ./dist/acme-x-1.2.0.tgz --trust',
       ],
       args: [
         {
           name: 'packageName',
-          description: 'ID do Marketplace Oficial ou nome do módulo NPM não-oficial',
+          description: 'ID do catálogo oficial, spec npm (@escopo/nome[@versão]) ou .tgz local',
           required: false,
         },
       ],
@@ -93,8 +99,13 @@ export const pluginManagerManifest = definePlugin({
         {
           flags: '--trust',
           name: 'trust',
-          description: 'Confirma instalação de módulo NPM não-oficial para a CLI',
+          description: 'Confirma a instalação de um módulo npm não-oficial (community)',
           defaultValue: false,
+        },
+        {
+          flags: '--registry <url>',
+          name: 'registry',
+          description: 'Sobrescreve o registry npm para esta instalação (ex.: Verdaccio local)',
         },
       ],
       resolveMode: (input, env) => {
@@ -107,11 +118,42 @@ export const pluginManagerManifest = definePlugin({
       loadHeadless: () => import('../commands/install-plugin.js'),
       loadTui: () => import('../tui/InstallPluginView.js'),
     }),
-    defineCommand({
+    ({
+      path: ['uninstall', 'cli-plugin'],
+      summary: 'Remove um cli-plugin do plugin home (npm) e do registro da CLI',
+      examples: ['generic-cli uninstall cli-plugin @acme/plugin-x'],
+      args: [
+        { name: 'packageName', description: 'Nome do pacote npm do cli-plugin', required: true },
+      ],
+      loadHeadless: () => import('../commands/uninstall-plugin.js'),
+    }),
+    ({
+      path: ['update', 'cli-plugin'],
+      summary: 'Atualiza cli-plugins para a versão mais recente do registry',
+      examples: [
+        'generic-cli update cli-plugin',
+        'generic-cli update cli-plugin @acme/plugin-x',
+      ],
+      args: [
+        { name: 'packageName', description: 'Pacote específico (opcional; padrão: todos)', required: false },
+      ],
+      options: [
+        {
+          flags: '--registry <url>',
+          name: 'registry',
+          description: 'Sobrescreve o registry npm para esta atualização',
+        },
+      ],
+      loadHeadless: () => import('../commands/update-plugin.js'),
+    }),
+    ({
       path: ['list', 'cli-plugin'],
-      summary: 'Lista o Marketplace Oficial da CLI e os módulos NPM instalados',
+      summary: 'Lista o catálogo oficial da CLI e os módulos npm instalados',
       examples: ['generic-cli list cli-plugin', 'generic-cli list cli-plugin --json'],
       loadHeadless: () => import('../commands/list-plugins.js'),
     }),
   ],
 });
+
+/** Type-compat alias for hosts that store modules and plugins together. */
+export const pluginManagerModule = pluginManagerManifest;

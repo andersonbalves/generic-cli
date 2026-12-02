@@ -73,7 +73,10 @@ export function CommandHostContainer({
     };
   }, [entry, rawInput, runtime, onComplete]);
 
-  const ctx = runtime.createPluginContext(entry.plugin);
+  const ctx =
+    entry.plugin.kind === 'module'
+      ? runtime.createPlatformContext(entry.plugin)
+      : runtime.createPluginContext(entry.plugin);
 
   if (LoadedView) {
     return (

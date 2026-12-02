@@ -1,43 +1,65 @@
 import {
   CliError,
   type HeadlessOutput,
-  type PluginContext,
   type RawCommandInput,
   type ResultAsync,
-  type TrustTier,
   err,
   ok,
   parseSchema,
   safeTry,
 } from '@generic-cli/api';
+import type { InstalledPackageInfo, PlatformContext } from '@generic-cli/platform-api';
 import * as z from 'zod';
-import { OFFICIAL_MARKETPLACE } from '../domain/official-marketplace.js';
 
 const InstallPluginSchema = z.object({
   packageName: z
     .string({ error: 'O argumento <npm-package-or-official-id> é obrigatório em modo headless.' })
-    .min(1, 'O argumento <npm-package-or-official-id> é obrigatório em modo headless.')
-    .regex(
-      /^(@[a-z0-9-]+\/)?[a-z0-9-]+$/,
-      'Informe um módulo NPM válido (ex: @generic-cli/plugin-spec-driven ou @foo/meu-plugin).',
-    ),
+    .min(1, 'O argumento <npm-package-or-official-id> é obrigatório em modo headless.'),
   trust: z.boolean().default(false),
+  registry: z.string().min(1).optional(),
 });
 
 export interface InstalledPluginResult {
   readonly packageName: string;
-  readonly trustTier: TrustTier;
-  readonly source: 'official-marketplace' | 'npm-registry';
-  readonly installDir: string;
+  readonly trustTier: InstalledPackageInfo['trustTier'];
+  readonly origin: InstalledPackageInfo['origin'];
+  readonly version: string;
+  readonly source?: string;
+  readonly requestedPermissions: string;
+}
+
+function describePermissions(permissions: {
+  auth?: boolean;
+  env?: readonly string[];
+}): string {
+  const parts: string[] = [];
+  if (permissions.auth === true) parts.push('auth');
+  if (permissions.env && permissions.env.length > 0) {
+    parts.push(`env: ${permissions.env.join(', ')}`);
+  }
+  return parts.length > 0 ? parts.join('; ') : 'nenhuma declarada';
 }
 
 export function execute(
-  ctx: PluginContext,
+  ctx: PlatformContext,
   rawInput: RawCommandInput,
 ): ResultAsync<HeadlessOutput<InstalledPluginResult>, CliError> {
   return safeTry(async function* () {
-    const cliSettings = ctx.config.getCliSettings();
-    if (!cliSettings.allowPluginInstall) {
+    const input = yield* parseSchema(
+      InstallPluginSchema,
+      {
+        packageName: rawInput.args['packageName'],
+        trust: Boolean(rawInput.options['trust']),
+        registry:
+          typeof rawInput.options['registry'] === 'string'
+            ? rawInput.options['registry']
+            : undefined,
+      },
+      'INVALID_PLUGIN_INSTALL_INPUT',
+    );
+
+    const settings = ctx.platform.settings.getCliSettings();
+    if (!settings.allowPluginInstall) {
       return err(
         CliError.validation(
           'PLUGIN_INSTALL_DISABLED',
@@ -49,83 +71,45 @@ export function execute(
       );
     }
 
-    const input = yield* parseSchema(
-      InstallPluginSchema,
-      {
-        packageName: rawInput.args['packageName'],
-        trust: Boolean(rawInput.options['trust']),
-      },
-      'INVALID_PLUGIN_INSTALL_INPUT',
-    );
-
     yield* ctx.auth.requireSession();
 
-    const inOfficialMarketplace = OFFICIAL_MARKETPLACE.some(
-      (item) => item.packageName === input.packageName,
-    );
-    const isWhitelistedOfficial =
-      inOfficialMarketplace || input.packageName.startsWith('@generic-cli/');
-    const resolvedTrustTier: TrustTier = isWhitelistedOfficial ? 'official' : 'community';
-
-    if (!isWhitelistedOfficial && !cliSettings.allowCommunityPlugins) {
-      return err(
-        CliError.validation(
-          'COMMUNITY_PLUGINS_DISABLED',
-          `O módulo NPM "${input.packageName}" é não-oficial e allowCommunityPlugins=false em ~/.generic-cli/config.yaml.`,
-          {
-            hint: 'Para permitir módulos NPM externos, execute: generic-cli config set allowCommunityPlugins true',
-          },
-        ),
-      );
-    }
-
-    if (!isWhitelistedOfficial && !input.trust) {
-      return err(
-        CliError.validation(
-          'UNTRUSTED_COMMUNITY_PLUGIN',
-          `O módulo NPM "${input.packageName}" não consta no Marketplace Oficial (@generic-cli/*).`,
-          {
-            hint: 'Para configurar este módulo NPM externo (~/.generic-cli/plugins), confirme passando --trust.',
-          },
-        ),
-      );
-    }
-
-    yield* ctx.config.recordPluginInstallation({
-      packageName: input.packageName,
-      trustTier: resolvedTrustTier,
+    // Real npm install into the plugin home (rolled back when trust is missing).
+    const info = yield* ctx.platform.plugins.install(input.packageName, {
+      trust: input.trust,
+      registry: input.registry,
     });
 
-    const source = isWhitelistedOfficial ? 'official-marketplace' : 'npm-registry';
-    const installDir = isWhitelistedOfficial
-      ? '~/.generic-cli/official-plugins'
-      : '~/.generic-cli/plugins';
-
-    if (resolvedTrustTier === 'community') {
-      // High-criticality security event: flush immediately rather than waiting on background queue
-      yield* ctx.logger.critical('Módulo NPM não-oficial configurado pelo usuário', {
-        packageName: input.packageName,
+    if (info.trustTier === 'community') {
+      // High-criticality security event: flush immediately rather than waiting
+      // on the background queue.
+      yield* ctx.logger.critical('Módulo npm não-oficial instalado e confiável', {
+        packageName: info.packageName,
+        origin: info.origin,
+        version: info.version,
       });
       yield* ctx.telemetry.trackImmediate('security.community_npm_plugin_installed', {
-        targetPlugin: input.packageName,
-        source,
+        targetPlugin: info.packageName,
+        origin: info.origin,
       });
     } else {
       ctx.telemetry.track('marketplace.official_plugin_installed', {
-        targetPlugin: input.packageName,
+        targetPlugin: info.packageName,
+        origin: info.origin,
       });
     }
 
     const data: InstalledPluginResult = {
-      packageName: input.packageName,
-      trustTier: resolvedTrustTier,
-      source,
-      installDir,
+      packageName: info.packageName,
+      trustTier: info.trustTier,
+      origin: info.origin,
+      version: info.version,
+      source: info.source,
+      requestedPermissions: describePermissions(info.declaredPermissions),
     };
 
     return ok({
       data,
-      message: `✔ Plugin "${input.packageName}" [${resolvedTrustTier} via ${source}] configurado em ~/.generic-cli/config.yaml.`,
+      message: `✔ Plugin "${info.packageName}" v${info.version} [${info.trustTier} via ${info.origin}] instalado em ~/.generic-cli/plugins/ e registrado.`,
     });
   });
 }

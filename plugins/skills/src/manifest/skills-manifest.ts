@@ -6,6 +6,11 @@ export const skillsManifest = definePlugin({
   version: '1.0.0',
   apiVersion: CURRENT_API_VERSION,
   description: 'Gerenciamento de skills para agentes de IA (listagem em árvore/tabela e instalação).',
+  // Builtin plugin: the auth capability is auto-granted by the host policy.
+  // Community installs would require user confirmation during install.
+  permissions: {
+    auth: true,
+  },
   configFields: [
     {
       key: 'defaultScope',
