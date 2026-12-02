@@ -1,4 +1,4 @@
-import type { TuiViewProps } from '@generic-cli/api';
+import type { TablePresentation, TuiViewProps } from '@generic-cli/api';
 import {
   DataTable,
   KeyHintBar,
@@ -8,14 +8,20 @@ import {
   TreeView,
   useAddonShortcuts,
 } from '@generic-cli/components';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { execute as listSkillsHeadless } from '../commands/list-skills.js';
 import { SKILL_CATALOG } from '../domain/skill-catalog.js';
 
 export function View({ ctx, rawInput }: TuiViewProps): React.ReactElement {
   const [viewMode, setViewMode] = useState<'tree' | 'table'>('tree');
-  const res = listSkillsHeadless(ctx, rawInput);
-  const table = res.isOk() ? res.value.table : undefined;
+  const [table, setTable] = useState<TablePresentation | undefined>(undefined);
+
+  useEffect(() => {
+    const res = listSkillsHeadless(ctx, rawInput);
+    if (res.isOk()) {
+      setTable(res.value.table);
+    }
+  }, [ctx, rawInput]);
 
   const shortcuts = useMemo(
     () => [

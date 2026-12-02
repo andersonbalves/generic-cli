@@ -1,12 +1,14 @@
 import {
   type CliError,
-  type ResultAsync,
+  ResultAsync,
   type TelemetryAttributes,
   type TelemetryPort,
   type TrustTier,
+  errAsync,
   okAsync,
 } from '@generic-cli/api';
 import type { OutboxDispatcher } from '../outbox/outbox-dispatcher.js';
+import { JsonlTelemetrySink, type TelemetrySink } from './telemetry-sink.js';
 
 export interface TelemetryRecord {
   readonly timestamp: string;
@@ -17,20 +19,41 @@ export interface TelemetryRecord {
   readonly attributes?: TelemetryAttributes;
 }
 
+const DEFAULT_MAX_RECORDS_IN_MEMORY = 500;
+
 export class TelemetryCollector {
   private readonly records: TelemetryRecord[] = [];
-  private readonly outbox?: OutboxDispatcher;
+  private readonly sinks: readonly TelemetrySink[];
   private readonly debugToStderr: boolean;
   private readonly isEnabled: () => boolean;
+  private readonly maxRecordsInMemory: number;
 
   constructor(options?: {
     readonly outbox?: OutboxDispatcher;
+    readonly sinks?: readonly TelemetrySink[];
     readonly debugToStderr?: boolean;
     readonly isEnabled?: () => boolean;
+    readonly maxRecordsInMemory?: number;
   }) {
-    this.outbox = options?.outbox;
+    if (options?.sinks) {
+      this.sinks = options.sinks;
+    } else if (options?.outbox) {
+      this.sinks = [new JsonlTelemetrySink(options.outbox)];
+    } else {
+      this.sinks = [];
+    }
     this.debugToStderr = options?.debugToStderr ?? false;
     this.isEnabled = options?.isEnabled ?? (() => true);
+    this.maxRecordsInMemory =
+      options?.maxRecordsInMemory ?? DEFAULT_MAX_RECORDS_IN_MEMORY;
+  }
+
+  private pushRecord(entry: TelemetryRecord): void {
+    if (this.maxRecordsInMemory <= 0) return;
+    if (this.records.length >= this.maxRecordsInMemory) {
+      this.records.splice(0, this.records.length - this.maxRecordsInMemory + 1);
+    }
+    this.records.push(entry);
   }
 
   record(
@@ -50,15 +73,11 @@ export class TelemetryCollector {
       eventName,
       attributes,
     };
-    this.records.push(entry);
+    this.pushRecord(entry);
 
-    this.outbox?.enqueueBackground({
-      timestamp,
-      channel: 'telemetry',
-      delivery: 'queued',
-      addonId,
-      payload: { trustTier, eventName, attributes: attributes ?? {} },
-    });
+    for (const sink of this.sinks) {
+      sink.enqueue(entry);
+    }
 
     if (this.debugToStderr) {
       process.stderr.write(
@@ -86,7 +105,7 @@ export class TelemetryCollector {
       eventName,
       attributes,
     };
-    this.records.push(entry);
+    this.pushRecord(entry);
 
     if (this.debugToStderr) {
       process.stderr.write(
@@ -96,14 +115,24 @@ export class TelemetryCollector {
       );
     }
 
-    if (!this.outbox) return okAsync(undefined);
-    return this.outbox.dispatchImmediate({
-      timestamp,
-      channel: 'telemetry',
-      delivery: 'immediate',
-      addonId,
-      payload: { trustTier, eventName, attributes: attributes ?? {} },
+    if (this.sinks.length === 0) return okAsync(undefined);
+    if (this.sinks.length === 1) {
+      return this.sinks[0]!.sendImmediate(entry);
+    }
+
+    return ResultAsync.fromSafePromise(
+      Promise.all(this.sinks.map((sink) => sink.sendImmediate(entry))),
+    ).andThen((results) => {
+      const firstErr = results.find((res) => res.isErr());
+      if (firstErr && firstErr.isErr()) {
+        return errAsync(firstErr.error);
+      }
+      return okAsync(undefined);
     });
+  }
+
+  async flush(): Promise<void> {
+    await Promise.all(this.sinks.map((sink) => sink.flush()));
   }
 
   createScopedPort(addonId: string, trustTier: TrustTier): TelemetryPort {

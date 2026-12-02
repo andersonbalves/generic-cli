@@ -1,23 +1,24 @@
 import type { AddonShortcutBinding } from '@generic-cli/api';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { useKeymap } from './useKeymap.js';
 
 /**
- * Registers non-reserved addon keyboard shortcuts for the active TUI screen.
- * Synchronizes on frame 0 (preventing footer layout flicker) and cleans up on unmount.
+ * Registers non-reserved addon keyboard shortcuts scoped to the calling component.
+ * Multiple components can register shortcuts concurrently without overwriting each other.
  */
 export function useAddonShortcuts(
   shortcuts: readonly AddonShortcutBinding[],
 ): void {
-  const { bindShortcutsRenderPass, setAddonShortcuts } = useKeymap();
+  const ownerId = useId();
+  const { bindShortcutsRenderPass, setAddonShortcuts, unregisterAddonShortcuts } =
+    useKeymap();
 
-  bindShortcutsRenderPass(shortcuts);
+  bindShortcutsRenderPass(ownerId, shortcuts);
 
   useEffect(() => {
-    setAddonShortcuts(shortcuts);
+    setAddonShortcuts(ownerId, shortcuts);
     return () => {
-      bindShortcutsRenderPass([]);
-      setAddonShortcuts([]);
+      unregisterAddonShortcuts(ownerId);
     };
-  }, [bindShortcutsRenderPass, setAddonShortcuts, shortcuts]);
+  }, [ownerId, setAddonShortcuts, unregisterAddonShortcuts, shortcuts]);
 }

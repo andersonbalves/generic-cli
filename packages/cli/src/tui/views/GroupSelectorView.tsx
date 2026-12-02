@@ -7,8 +7,10 @@ import {
   useKeymap,
 } from '@generic-cli/components';
 import type { CoreRuntime, ResolvedCommandEntry } from '@generic-cli/core';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CommandHostContainer } from './CommandHostContainer.js';
+
+const EMPTY_RAW_INPUT = { args: {}, options: {} } as const;
 
 export function GroupSelectorView({
   runtime,
@@ -32,12 +34,14 @@ export function GroupSelectorView({
     });
   }, [chosenEntry, pushBackHandler]);
 
+  const stableRawInput = useMemo(() => EMPTY_RAW_INPUT, []);
+
   if (chosenEntry) {
     return (
       <CommandHostContainer
         runtime={runtime}
         entry={chosenEntry}
-        rawInput={{ args: {}, options: {} }}
+        rawInput={stableRawInput}
         onComplete={onDone}
       />
     );

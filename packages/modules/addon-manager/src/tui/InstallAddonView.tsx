@@ -40,18 +40,23 @@ export function View({ ctx, onExit }: PlatformTuiViewProps): React.ReactElement 
     });
   }, [npmInputMode, pendingConfirmNpm, pushBackHandler]);
 
+  // Disable `[n]` shortcut while confirmation/input/result states are active
+  // so pressing `n` in the confirmation dialog only means "no" (no ambiguity).
   const shortcuts = useMemo(
-    () => [
-      {
-        key: 'n' as const,
-        action: 'Instalar módulo npm externo (.tgz ou registry)',
-        handler: () => {
-          setErrorMsg(null);
-          setNpmInputMode(true);
-        },
-      },
-    ],
-    [],
+    () =>
+      pendingConfirmNpm || npmInputMode || installed
+        ? []
+        : [
+            {
+              key: 'n' as const,
+              action: 'Instalar módulo npm externo (.tgz ou registry)',
+              handler: () => {
+                setErrorMsg(null);
+                setNpmInputMode(true);
+              },
+            },
+          ],
+    [pendingConfirmNpm, npmInputMode, installed],
   );
 
   useAddonShortcuts(shortcuts);

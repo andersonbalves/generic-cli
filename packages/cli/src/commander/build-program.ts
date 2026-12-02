@@ -5,6 +5,7 @@ import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'node:module';
 import { loadBuiltinManifest } from '../builtin/load-builtins.js';
 import { BUILTIN_PLATFORM_MODULES, OFFICIAL_CATALOG } from '../addons/official-catalog.js';
+import { applyPtBrCommanderLabels } from './commander-ptbr.js';
 import { writeHeadlessFarewell } from './farewell-printer.js';
 import {
   DEFAULT_STREAMS,
@@ -19,6 +20,8 @@ export interface RunCliOptions {
   readonly homeDir?: string;
   readonly isTTY?: boolean;
   readonly streams?: OutputStreams;
+  /** Optional host AbortSignal (e.g. bound to SIGINT in `bin.ts`), propagated to headless handlers. */
+  readonly signal?: AbortSignal;
 }
 
 interface GlobalCliFlags {
@@ -161,7 +164,7 @@ export async function runCli(
     .description(
       'CLI Modular InnerSource (CommanderJS Headless + Ink Design System TUI)',
     )
-    .version('1.0.0')
+    .version('1.0.0', '-V, --version', 'Exibe a versão da CLI')
     .option('--json', 'Exibe saída estruturada em JSON (força modo headless)', false)
     .option('--no-tui', 'Desativa abertura automática da interface TUI')
     .option(
@@ -238,6 +241,7 @@ export async function runCli(
           themeSpecifier: globalOpts.theme,
           simulateSnapshot: Boolean(globalOpts.simulateTui),
           writeStdout: streams.stdout,
+          writeStderr: streams.stderr,
         });
       } else {
         executionState.mode = 'help';
@@ -256,7 +260,7 @@ export async function runCli(
     globalOpts: GlobalCliFlags,
     execEnv: ExecutionEnv,
   ): Promise<void> => {
-    const { command, addon } = entry;
+    const { command } = entry;
     const mode = command.resolveMode
       ? command.resolveMode(rawInput, execEnv)
       : 'headless';
@@ -268,12 +272,20 @@ export async function runCli(
         themeSpecifier: globalOpts.theme,
         simulateSnapshot: Boolean(globalOpts.simulateTui),
         writeStdout: streams.stdout,
+        writeStderr: streams.stderr,
+        jsonOutput: Boolean(globalOpts.json),
       });
       return;
     }
 
     executionState.mode = 'headless';
-    const outcome = await runtime.executeHeadless(entry, rawInput);
+    const outcome = await runtime.executeHeadless(entry, rawInput, {
+      signal: options.signal,
+    });
+    if (options.signal?.aborted) {
+      executionState.exitCode = 130;
+      return;
+    }
     if (outcome.isOk()) {
       writeHeadlessSuccess(outcome.value, Boolean(globalOpts.json), streams);
       executionState.exitCode = 0;
@@ -369,6 +381,7 @@ export async function runCli(
         themeSpecifier: globalOpts.theme,
         simulateSnapshot: Boolean(globalOpts.simulateTui),
         writeStdout: streams.stdout,
+        writeStderr: streams.stderr,
       });
     } else {
       executionState.mode = 'help';
@@ -377,33 +390,44 @@ export async function runCli(
     }
   });
 
+  // Apply pt-BR help headings & built-in option descriptions across the full tree.
+  applyPtBrCommanderLabels(program, true);
+
+  // Always flush background services (outbox + telemetry sinks + worker shutdown),
+  // including Commander validation errors and unexpected exceptions.
+  let finalExitCode = 0;
   try {
     await program.parseAsync([...argv]);
+    finalExitCode = executionState.exitCode;
+
+    // Print farewell splash on clean headless completion (`exitCode === 0`, not `--json` / `--help`,
+    // and not interrupted via SIGINT). Written to stderr so stdout stays pipe-safe.
+    const globalOpts = program.opts<GlobalCliFlags>();
+    if (
+      executionState.mode === 'headless' &&
+      finalExitCode === 0 &&
+      !options.signal?.aborted &&
+      !globalOpts.json &&
+      runtime.configStore.getCliSettings().showFarewell
+    ) {
+      writeHeadlessFarewell(streams);
+    }
   } catch (err) {
     if (err instanceof CommanderError) {
       if (err.code === 'commander.helpDisplayed' || err.code === 'commander.version') {
-        return { exitCode: 0, runtime };
+        finalExitCode = 0;
+      } else {
+        // Invalid user input (unknown option/argument) is VALIDATION, not INTERNAL.
+        finalExitCode = 2;
       }
-      // Invalid user input (unknown option/argument) is VALIDATION, not INTERNAL.
-      return { exitCode: 2, runtime };
+    } else {
+      throw err;
     }
-    throw err;
+  } finally {
+    await runtime.flushBackgroundServices();
   }
 
-  // Print farewell splash on clean headless completion (`exitCode === 0` and not `--json` / `--help`)
-  // (TUI farewell is rendered directly by `tui-launcher.tsx` using `<FarewellBanner>`)
-  const globalOpts = program.opts<GlobalCliFlags>();
-  if (
-    executionState.mode === 'headless' &&
-    executionState.exitCode === 0 &&
-    !globalOpts.json &&
-    runtime.configStore.getCliSettings().showFarewell
-  ) {
-    writeHeadlessFarewell(streams);
-  }
-
-  await runtime.flushBackgroundServices();
-  return { exitCode: executionState.exitCode, runtime };
+  return { exitCode: finalExitCode, runtime };
 }
 
 /**

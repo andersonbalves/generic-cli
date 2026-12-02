@@ -9,6 +9,7 @@ export * from './themes/load-theme.js';
 export * from './outbox/pii-sanitizer.js';
 export * from './outbox/worker-sanitizer.js';
 export * from './outbox/outbox-dispatcher.js';
+export * from './telemetry/telemetry-sink.js';
 export * from './telemetry/telemetry-service.js';
 export * from './logging/structured-logger.js';
 export * from './addons/api-compatibility.js';

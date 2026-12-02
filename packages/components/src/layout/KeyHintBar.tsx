@@ -24,7 +24,12 @@ export function KeyHintBar({
   showThemeIndicator = true,
 }: KeyHintBarProps): React.ReactElement {
   const { theme } = useTheme();
-  const { getEffectiveShortcuts, activeActionLabel, canNavigateBack } = useKeymap();
+  const {
+    getEffectiveShortcuts,
+    activeActionLabel,
+    canNavigateBack,
+    canQuitWithQ,
+  } = useKeymap();
   const activeAddonShortcuts = getEffectiveShortcuts();
 
   const escAction = activeActionLabel
@@ -40,6 +45,7 @@ export function KeyHintBar({
       action: s.action,
     })),
     { keyLabel: 't', action: 'Tema' },
+    ...(canQuitWithQ ? [{ keyLabel: 'q', action: 'Sair' }] : []),
     { keyLabel: 'Esc', action: escAction },
   ];
 

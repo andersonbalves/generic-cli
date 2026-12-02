@@ -1,17 +1,18 @@
 import type { RawCommandInput, TuiViewProps } from '@generic-cli/api';
 import {
+  AddonErrorBoundary,
   DataTable,
   KeyHintBar,
   Panel,
-  AddonErrorBoundary,
   Stack,
   StatusAlert,
   Text,
-  useKeymap,
+  useCancelableAction,
   useKeyboard,
+  useKeymap,
 } from '@generic-cli/components';
 import type { CoreRuntime, ResolvedCommandEntry } from '@generic-cli/core';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 export interface CommandHostContainerProps {
   readonly runtime: CoreRuntime;
@@ -27,6 +28,7 @@ export function CommandHostContainer({
   onComplete,
 }: CommandHostContainerProps): React.ReactElement {
   const { requestExit } = useKeymap();
+  const { runCancelable } = useCancelableAction();
   const [LoadedView, setLoadedView] = useState<
     ((props: TuiViewProps) => React.ReactElement) | null
   >(null);
@@ -35,11 +37,14 @@ export function CommandHostContainer({
     columns: ReadonlyArray<{ key: string; header: string }>;
     rows: ReadonlyArray<Record<string, string | number | boolean>>;
   } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    readonly message: string;
+    readonly exitCode: number;
+  } | null>(null);
 
   useKeyboard((_input, key) => {
-    if ((headlessMsg || headlessTable || errorMsg) && key.return) {
-      const code = errorMsg ? 1 : 0;
+    if ((headlessMsg || headlessTable || errorState) && key.return) {
+      const code = errorState ? errorState.exitCode : 0;
       onComplete(code);
       requestExit(code);
     }
@@ -49,21 +54,54 @@ export function CommandHostContainer({
     let active = true;
     const load = async () => {
       if (entry.command.loadTui) {
-        const tuiMod = await entry.command.loadTui();
-        if (active) {
-          setLoadedView(
-            () => tuiMod.View as (props: TuiViewProps) => React.ReactElement,
+        try {
+          const tuiMod = await entry.command.loadTui();
+          if (typeof tuiMod?.View !== 'function') {
+            throw new Error('O módulo TUI não exportou uma função "View".');
+          }
+          if (active) {
+            setLoadedView(
+              () => tuiMod.View as (props: TuiViewProps) => React.ReactElement,
+            );
+          }
+        } catch (cause) {
+          if (!active) return;
+          const detail = cause instanceof Error ? cause.message : String(cause);
+          void runtime.telemetry.recordImmediate(
+            entry.addon.manifest.id,
+            entry.addon.trustTier,
+            'tui.load_failed',
+            { command: entry.key, error: detail },
           );
+          onComplete(1);
+          setErrorState({
+            message: `Falha ao carregar TUI: ${detail}`,
+            exitCode: 1,
+          });
         }
       } else {
-        const res = await runtime.executeHeadless(entry, rawInput);
+        const outcome = await runCancelable(entry.key, (signal) =>
+          runtime.executeHeadless(entry, rawInput, { signal }),
+        );
         if (!active) return;
+        if (outcome.cancelled) {
+          onComplete(130);
+          setErrorState({
+            message: 'Operação cancelada pelo usuário.',
+            exitCode: 130,
+          });
+          return;
+        }
+        const res = outcome.result;
         if (res.isOk()) {
           setHeadlessMsg(res.value.message ?? 'Comando concluído com sucesso.');
           if (res.value.table) setHeadlessTable(res.value.table);
         } else {
           onComplete(res.error.exitCode);
-          setErrorMsg(`${res.error.message}${res.error.hint ? ` (${res.error.hint})` : ''}`);
+          setErrorState({
+            message: `${res.error.message}${res.error.hint ? ` (${res.error.hint})` : ''}`,
+            exitCode: res.error.exitCode,
+          });
         }
       }
     };
@@ -71,12 +109,15 @@ export function CommandHostContainer({
     return () => {
       active = false;
     };
-  }, [entry, rawInput, runtime, onComplete]);
+  }, [entry, rawInput, runtime, onComplete, runCancelable]);
 
-  const ctx =
-    entry.addon.kind === 'module'
-      ? runtime.createPlatformContext(entry.addon)
-      : runtime.createAddonContext(entry.addon);
+  const ctx = useMemo(
+    () =>
+      entry.addon.kind === 'module'
+        ? runtime.createPlatformContext(entry.addon)
+        : runtime.createAddonContext(entry.addon),
+    [entry.addon, runtime],
+  );
 
   if (LoadedView) {
     return (
@@ -101,13 +142,13 @@ export function CommandHostContainer({
     );
   }
 
-  if (errorMsg) {
+  if (errorState) {
     return (
       <Stack paddingY={1}>
         <StatusAlert
           variant="danger"
           title={`Erro em "${entry.key}"`}
-          message={errorMsg}
+          message={errorState.message}
           hint="Pressione Enter ou Esc para voltar."
         />
       </Stack>

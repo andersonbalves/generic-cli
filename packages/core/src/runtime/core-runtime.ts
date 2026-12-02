@@ -15,7 +15,7 @@ import { createAuthService } from '../auth/auth-service.js';
 import { CliConfigStore } from '../config/cli-config-store.js';
 import { createConfigPort } from '../config/create-config-port.js';
 import { StructuredLogger } from '../logging/structured-logger.js';
-import { OutboxDispatcher } from '../outbox/outbox-dispatcher.js';
+import { OutboxDispatcher, type OutboxOptions } from '../outbox/outbox-dispatcher.js';
 import { resolveAddonHomePaths, type AddonHomePaths } from '../addons/addon-home.js';
 import {
   AddonRegistry,
@@ -24,6 +24,7 @@ import {
 } from '../addons/addon-registry.js';
 import { AddonInstaller } from '../addons/addon-installer.js';
 import { TelemetryCollector } from '../telemetry/telemetry-service.js';
+import { JsonlTelemetrySink, type TelemetrySink } from '../telemetry/telemetry-sink.js';
 import { type ThemeLoadResult, loadThemeWithFallback } from '../themes/load-theme.js';
 import { resolveGrantedPermissions } from './capability-policy.js';
 import { normalizeCliError } from './normalize-error.js';
@@ -38,6 +39,10 @@ export interface CoreRuntimeOptions {
   readonly themeSpecifier?: string;
   /** Official catalog (whitelist + marketplace + built-ins), owned by the host CLI. */
   readonly catalog?: readonly CatalogEntry[];
+  /** Additional or replacement telemetry sinks (default: JsonlTelemetrySink on the outbox). */
+  readonly telemetrySinks?: readonly TelemetrySink[];
+  /** Outbox rotation, retention and worker options. */
+  readonly outboxOptions?: OutboxOptions;
 }
 
 export class CoreRuntime {
@@ -63,15 +68,23 @@ export class CoreRuntime {
       env: this.env,
     });
 
-    this.outbox = new OutboxDispatcher(this.configStore.paths.outboxDir);
+    this.outbox = new OutboxDispatcher(this.configStore.paths.outboxDir, {
+      verbose: this.verbose,
+      ...options.outboxOptions,
+    });
     this.addonHome = resolveAddonHomePaths(this.configStore.paths.homeDir);
     this.catalog = options.catalog ?? [];
 
     const debugTelemetry =
       options.debugTelemetry ?? this.env['CLI_DEBUG_TELEMETRY'] === '1';
 
+    const sinks: readonly TelemetrySink[] =
+      options.telemetrySinks && options.telemetrySinks.length > 0
+        ? options.telemetrySinks
+        : [new JsonlTelemetrySink(this.outbox)];
+
     this.telemetry = new TelemetryCollector({
-      outbox: this.outbox,
+      sinks,
       debugToStderr: debugTelemetry,
       isEnabled: () => this.configStore.getCliSettings().telemetryEnabled,
     });
@@ -263,6 +276,7 @@ export class CoreRuntime {
   async executeHeadless(
     entry: ResolvedCommandEntry,
     rawInput: RawCommandInput,
+    options?: { readonly signal?: AbortSignal },
   ): Promise<Result<HeadlessOutput, CliError>> {
     const startTime = performance.now();
     const { addon, command, key } = entry;
@@ -272,9 +286,14 @@ export class CoreRuntime {
         ? this.createPlatformContext(addon)
         : this.createAddonContext(addon);
 
+    const effectiveInput: RawCommandInput =
+      options?.signal && !rawInput.signal
+        ? { ...rawInput, signal: options.signal }
+        : rawInput;
+
     try {
       const loadedModule = await command.loadHeadless();
-      const outcome = await loadedModule.execute(ctx, rawInput);
+      const outcome = await loadedModule.execute(ctx, effectiveInput);
       const durationMs = Math.round(performance.now() - startTime);
 
       // Returned errors must be CliErrors; normalize anything else so exit
@@ -303,8 +322,9 @@ export class CoreRuntime {
       return normalizedOutcome;
     } catch (unhandledCause) {
       const durationMs = Math.round(performance.now() - startTime);
-      const cliErr = isCliError(unhandledCause)
-        ? unhandledCause
+      const threwCliError = isCliError(unhandledCause);
+      const cliErr = threwCliError
+        ? normalizeCliError(unhandledCause)
         : CliError.internal(
             'UNHANDLED_ADDON_EXCEPTION',
             `O addon "${addonId}" lançou uma exceção não tratada: ${
@@ -318,22 +338,29 @@ export class CoreRuntime {
             },
           );
 
-      await this.telemetry.recordImmediate(
-        addonId,
-        addon.trustTier,
-        'command.unhandled_crash',
-        {
-          command: key,
-          errorCode: cliErr.code,
-          durationMs,
-        },
-      );
+      // Even throwing a CliError violates the functional Result contract: audit it.
+      const eventName = threwCliError
+        ? 'addon.throw_violation'
+        : 'command.unhandled_crash';
+
+      await this.telemetry.recordImmediate(addonId, addon.trustTier, eventName, {
+        command: key,
+        errorCode: cliErr.code,
+        durationMs,
+      });
 
       return err(cliErr);
     }
   }
 
   async flushBackgroundServices(): Promise<void> {
-    await this.outbox.flushBackgroundQueue();
+    await this.telemetry.flush();
+    await this.outbox.close();
+    const dropped = this.outbox.getDroppedCount();
+    if (dropped > 0 && this.verbose) {
+      process.stderr.write(
+        `[WARN] ${dropped} evento(s) em background foram descartados durante a execução.\n`,
+      );
+    }
   }
 }

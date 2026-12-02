@@ -92,4 +92,50 @@ describe('@generic-cli/components modular Design System & Keymap', () => {
     assert.match(output, /cve-guardian/);
     assert.match(output, /Falha inesperada isolada no addon "@broken\/addon"/);
   });
+
+  it('merges addon shortcuts from multiple owners without overwriting and restricts [q] to root', () => {
+    function OwnerA(): React.ReactElement {
+      useAddonShortcuts([{ key: 'a', action: 'Ação A', handler: () => {} }]);
+      return <></>;
+    }
+    function OwnerB(): React.ReactElement {
+      useAddonShortcuts([{ key: 'b', action: 'Ação B', handler: () => {} }]);
+      return <></>;
+    }
+
+    const rootOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider allowQuitShortcut>
+          <OwnerA />
+          <OwnerB />
+          <KeyHintBar />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.match(rootOut, /\[a\] Ação A/);
+    assert.match(rootOut, /\[b\] Ação B/);
+    assert.match(rootOut, /\[q\] Sair/);
+
+    const subOut = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']}>
+        <KeymapProvider allowQuitShortcut={false}>
+          <KeyHintBar />
+        </KeymapProvider>
+      </ThemeProvider>,
+    );
+    assert.doesNotMatch(subOut, /\[q\] Sair/);
+  });
+
+  it('gives built-in presets precedence over custom themes with the same name', () => {
+    const customDark = {
+      ...BUILT_IN_THEMES['dracula']!,
+      name: 'dark',
+    };
+    const out = renderTuiToString(
+      <ThemeProvider initialTheme={BUILT_IN_THEMES['dark']} customThemes={[customDark]}>
+        <KeyHintBar />
+      </ThemeProvider>,
+    );
+    assert.match(out, /Tema:\s*dark/);
+  });
 });

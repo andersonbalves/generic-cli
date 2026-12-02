@@ -29,7 +29,7 @@ type ConfigActionItem =
     };
 
 export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
-  const { cycleTheme } = useTheme();
+  const { setTheme } = useTheme();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [, setRevision] = useState(0);
@@ -46,7 +46,7 @@ export function View({ ctx }: PlatformTuiViewProps): React.ReactElement {
       const nextTheme = availableThemes[(idx + 1) % availableThemes.length] ?? 'dark';
       const res = settings.setCliSetting('theme', nextTheme);
       if (res.isOk()) {
-        cycleTheme();
+        setTheme(nextTheme);
         setStatusMessage(`Tema padrão salvo em config.yaml: "${nextTheme}"`);
         setRevision((r) => r + 1);
       } else {

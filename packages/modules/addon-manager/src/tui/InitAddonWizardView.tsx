@@ -14,7 +14,7 @@ import {
   useKeymap,
   useKeyboard,
 } from '@generic-cli/components';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   type ScaffoldCreatedResult,
   execute as runScaffoldHeadless,
@@ -42,7 +42,7 @@ const STEP_ORDER: readonly WizardStep[] = [
 export function View({ ctx, onExit }: TuiViewProps): React.ReactElement {
   const { pushBackHandler, requestExit } = useKeymap();
   const { isRunning, runCancelable } = useCancelableAction();
-  const liveVersions = introspectLiveSdkVersions();
+  const liveVersions = useMemo(() => introspectLiveSdkVersions(), []);
 
   const [stepIndex, setStepIndex] = useState(0);
   const [packageName, setPackageName] = useState('@meu-time/addon-');

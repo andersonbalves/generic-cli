@@ -53,16 +53,17 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
   it('shows farewell splash on clean success (`exitCode === 0`), omits it on `--json` and on errors', async () => {
     const tempHome = mkdtempSync(join(tmpdir(), 'cli-farewell-'));
     try {
-      // 1. Clean human headless command -> shows farewell
+      // 1. Clean human headless command -> shows farewell on stderr (keeps stdout pipe-clean)
       const okBuf = createBufferStreams();
       const okRun = await runCli(
         ['node', 'generic-cli', 'install', 'skill', 'git-commit'],
         { streams: okBuf.streams, isTTY: false, homeDir: tempHome },
       );
       assert.equal(okRun.exitCode, 0);
-      assert.match(okBuf.getStdout(), /Até logo!/);
+      assert.match(okBuf.getStderr(), /Até logo!/);
+      assert.doesNotMatch(okBuf.getStdout(), /Até logo!/);
 
-      // 2. JSON headless command -> clean JSON, no farewell text polluting stdout
+      // 2. JSON headless command -> clean JSON, no farewell text polluting stdout or stderr
       const jsonBuf = createBufferStreams();
       await runCli(
         ['node', 'generic-cli', 'install', 'skill', 'git-commit', '--json'],
@@ -70,6 +71,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       );
       const parsed = JSON.parse(jsonBuf.getStdout()) as { ok: boolean };
       assert.equal(parsed.ok, true);
+      assert.doesNotMatch(jsonBuf.getStderr(), /Até logo!/);
 
       // 3. Error case (`exitCode !== 0`) -> shows error, NO farewell splash
       const errBuf = createBufferStreams();
@@ -80,6 +82,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       assert.equal(errRun.exitCode, 4);
       assert.match(errBuf.getStderr(), /SKILL_NOT_FOUND/);
       assert.doesNotMatch(errBuf.getStdout(), /Até logo!/);
+      assert.doesNotMatch(errBuf.getStderr(), /Até logo!/);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
     }
@@ -98,7 +101,7 @@ describe('@generic-cli/cli modular architecture, Marketplace, Farewell, and Outb
       assert.match(mktBuf.getStdout(), /Marketplace Oficial de Addons/);
       assert.match(mktBuf.getStdout(), /@generic-cli\/addon-spec-driven/);
       assert.match(mktBuf.getStdout(), /\[n\] Instalar módulo npm externo/);
-      assert.match(mktBuf.getStdout(), /Sessão encerrada com sucesso\. Até logo!/);
+      assert.match(mktBuf.getStderr(), /Sessão encerrada com sucesso\. Até logo!/);
     } finally {
       rmSync(tempHome, { recursive: true, force: true });
     }

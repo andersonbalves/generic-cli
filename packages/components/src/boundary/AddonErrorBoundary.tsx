@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { StatusAlert } from '../data-display/StatusAlert.js';
 import { Stack } from '../layout/Stack.js';
+
+export interface AddonBoundaryReporter {
+  readonly reportError: (error: unknown) => void;
+}
+
+export const AddonBoundaryErrorContext = createContext<AddonBoundaryReporter | null>(null);
+
+export function useAddonBoundaryReporter(): AddonBoundaryReporter | null {
+  return useContext(AddonBoundaryErrorContext);
+}
 
 export interface AddonErrorBoundaryProps {
   readonly addonId: string;
@@ -17,6 +27,13 @@ export class AddonErrorBoundary extends React.Component<
   AddonErrorBoundaryState
 > {
   override state: AddonErrorBoundaryState = { crashedError: null };
+
+  private readonly reporter: AddonBoundaryReporter = {
+    reportError: (error: unknown) => {
+      this.props.onError?.(this.props.addonId, error);
+      this.setState({ crashedError: error });
+    },
+  };
 
   static getDerivedStateFromError(error: unknown): AddonErrorBoundaryState {
     return { crashedError: error };
@@ -44,6 +61,10 @@ export class AddonErrorBoundary extends React.Component<
       );
     }
 
-    return this.props.children;
+    return (
+      <AddonBoundaryErrorContext.Provider value={this.reporter}>
+        {this.props.children}
+      </AddonBoundaryErrorContext.Provider>
+    );
   }
 }
