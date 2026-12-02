@@ -163,3 +163,6 @@ vite.config.ts.timestamp-*
 
 # Local working notes (architecture vision, backlogs) — not versioned
 .notes/
+
+# Agent tooling artifacts (session plans, transcripts) — not versioned
+.zcode/
