@@ -132,6 +132,7 @@ describe('@generic-cli/core domain services, Outbox Worker, and ConfigStore', ()
         version: '1.0.0',
         apiVersion: CURRENT_API_VERSION,
         description: 'Throws unexpectedly',
+        commandPrefix: 'rogue',
         commands: [
           {
             path: ['rogue', 'boom'],

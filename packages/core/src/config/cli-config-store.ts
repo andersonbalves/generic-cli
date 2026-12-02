@@ -1,16 +1,24 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 import {
   CliError,
   type CliGlobalSettings,
   type InstalledPluginConfigEntry,
+  type PluginPermissions,
   type Result,
-  type TrustTier,
   err,
   ok,
   parseSchema,
 } from '@generic-cli/api';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { parse as parseYaml, parseDocument, stringify as stringifyYaml, type Document } from 'yaml';
 import { CORE_THEME_PRESETS, YamlThemeSchema } from '../themes/core-theme-presets.js';
 import { discoverUserThemes } from '../themes/discover-user-themes.js';
 import { type CliPaths, resolveCliPaths } from './cli-paths.js';
@@ -34,12 +42,40 @@ function parseBooleanInput(raw: string | boolean): Result<boolean, CliError> {
   );
 }
 
+function atomicWriteYaml(configPath: string, yamlText: string): Result<void, CliError> {
+  try {
+    mkdirSync(dirname(configPath), { recursive: true });
+    const tmpPath = `${configPath}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    writeFileSync(tmpPath, yamlText, { encoding: 'utf8', mode: 0o600 });
+    renameSync(tmpPath, configPath);
+    return ok(undefined);
+  } catch (cause) {
+    const msg = cause instanceof Error ? cause.message : String(cause);
+    return err(
+      CliError.internal(
+        'CONFIG_WRITE_FAILED',
+        `Falha ao salvar configuração em "${configPath}": ${msg}`,
+        { cause },
+      ),
+    );
+  }
+}
+
+/**
+ * Single YAML store for CLI preferences, the installed-plugin registry and the
+ * per-plugin root sections. Invariants:
+ * - A structurally invalid `cli:` section BLOCKS every write (with a backup)
+ *   instead of silently overwriting user data with defaults;
+ * - comments and non-`cli` root keys are preserved on save (document edits);
+ * - in-memory state only changes after a successful persist.
+ */
 export class CliConfigStore {
   readonly paths: CliPaths;
 
   private cliSettings: CliGlobalSettings;
-  private pluginRootSections: Record<string, Record<string, unknown>> = {};
+  private pluginRootSections: Record<string, unknown> = {};
   private loadWarning?: string;
+  private configInvalid = false;
 
   constructor(options?: { readonly homeDir?: string; readonly env?: NodeJS.ProcessEnv }) {
     this.paths = resolveCliPaths(options);
@@ -59,8 +95,13 @@ export class CliConfigStore {
     return this.paths.themesDir;
   }
 
+  get isConfigInvalid(): boolean {
+    return this.configInvalid;
+  }
+
   reload(): void {
     this.loadWarning = undefined;
+    this.configInvalid = false;
     if (!existsSync(this.configPath)) {
       this.cliSettings = createDefaultCliSettings();
       this.pluginRootSections = {};
@@ -69,10 +110,17 @@ export class CliConfigStore {
 
     try {
       const rawText = readFileSync(this.configPath, 'utf8');
-      const parsedDoc: unknown = parseYaml(rawText) ?? {};
+      const doc = parseDocument(rawText);
+      const parsedDoc: unknown = doc.toJS();
 
-      if (typeof parsedDoc !== 'object' || parsedDoc === null || Array.isArray(parsedDoc)) {
-        this.loadWarning = `Formato inválido em "${this.configPath}" (esperado mapa YAML na raiz). Usando padrões.`;
+      if (
+        typeof parsedDoc !== 'object' ||
+        parsedDoc === null ||
+        Array.isArray(parsedDoc)
+      ) {
+        this.configInvalid = true;
+        this.backupCorruptFile();
+        this.loadWarning = `Formato inválido em "${this.configPath}" (esperado mapa YAML na raiz). Escritas bloqueadas até correção manual.`;
         this.cliSettings = createDefaultCliSettings();
         this.pluginRootSections = {};
         return;
@@ -87,25 +135,37 @@ export class CliConfigStore {
       );
 
       if (cliValidated.isErr()) {
-        this.loadWarning = `Configuração inválida em "${this.configPath}" (${cliValidated.error.message}). Usando padrões.`;
+        this.configInvalid = true;
+        this.backupCorruptFile();
+        this.loadWarning = `Configuração inválida em "${this.configPath}" (${cliValidated.error.message}). Escritas bloqueadas até correção manual; nada foi sobrescrito.`;
         this.cliSettings = createDefaultCliSettings();
       } else {
         this.cliSettings = cliValidated.value;
       }
 
-      const extractedPluginRoots: Record<string, Record<string, unknown>> = {};
+      const extractedRoots: Record<string, unknown> = {};
       for (const [rootKey, rootVal] of Object.entries(recordDoc)) {
         if (rootKey === 'cli') continue;
-        if (typeof rootVal === 'object' && rootVal !== null && !Array.isArray(rootVal)) {
-          extractedPluginRoots[rootKey] = rootVal as Record<string, unknown>;
-        }
+        extractedRoots[rootKey] = rootVal;
       }
-      this.pluginRootSections = extractedPluginRoots;
+      this.pluginRootSections = extractedRoots;
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : String(cause);
-      this.loadWarning = `Falha ao ler "${this.configPath}" (${msg}). Usando padrões.`;
+      this.configInvalid = true;
+      this.backupCorruptFile();
+      this.loadWarning = `Falha ao ler "${this.configPath}" (${msg}). Escritas bloqueadas até correção manual; nada foi sobrescrito.`;
       this.cliSettings = createDefaultCliSettings();
       this.pluginRootSections = {};
+    }
+  }
+
+  private backupCorruptFile(): void {
+    try {
+      if (existsSync(this.configPath)) {
+        copyFileSync(this.configPath, `${this.configPath}.bak-${Date.now()}`);
+      }
+    } catch {
+      // Best-effort backup; the block-on-invalid policy is the real safety.
     }
   }
 
@@ -120,11 +180,20 @@ export class CliConfigStore {
   getPluginRootSettings<
     T extends Record<string, unknown> = Record<string, unknown>,
   >(pluginId: string): Readonly<T> {
-    return (this.pluginRootSections[pluginId] ?? {}) as Readonly<T>;
+    const section = this.pluginRootSections[pluginId];
+    return section && typeof section === 'object' && !Array.isArray(section)
+      ? (section as Readonly<T>)
+      : ({} as Readonly<T>);
   }
 
   getAllPluginRootSettings(): Readonly<Record<string, Record<string, unknown>>> {
-    return this.pluginRootSections;
+    const result: Record<string, Record<string, unknown>> = {};
+    for (const [key, value] of Object.entries(this.pluginRootSections)) {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        result[key] = value as Record<string, unknown>;
+      }
+    }
+    return result;
   }
 
   listAvailableThemeNames(): readonly string[] {
@@ -136,10 +205,28 @@ export class CliConfigStore {
     return Array.from(names);
   }
 
+  private assertWritable(): Result<void, CliError> {
+    if (this.configInvalid) {
+      return err(
+        CliError.internal(
+          'CONFIG_INVALID',
+          `O arquivo "${this.configPath}" tem conteúdo inválido e escritas estão bloqueadas para não perder suas configurações.`,
+          {
+            hint: `Corrija manualmente (um backup automático foi criado junto ao arquivo) ou remova o arquivo e execute "generic-cli config reset".`,
+          },
+        ),
+      );
+    }
+    return ok(undefined);
+  }
+
   setCliSetting(
     key: string,
     rawValue: string | boolean,
   ): Result<CliGlobalSettings, CliError> {
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
+
     if (!EDITABLE_CLI_SETTING_KEYS.includes(key as EditableCliSettingKey)) {
       return err(
         CliError.validation(
@@ -158,32 +245,26 @@ export class CliConfigStore {
       const themeVal = String(rawValue).trim();
       const validationRes = this.validateThemeChoice(themeVal);
       if (validationRes.isErr()) return err(validationRes.error);
-      this.cliSettings = { ...this.cliSettings, theme: themeVal };
-      return this.persist();
+      const next: CliGlobalSettings = { ...this.cliSettings, theme: themeVal };
+      return this.persist(next);
     }
 
     const boolRes = parseBooleanInput(rawValue);
     if (boolRes.isErr()) return err(boolRes.error);
 
-    this.cliSettings = {
+    const next: CliGlobalSettings = {
       ...this.cliSettings,
       [typedKey]: boolRes.value,
     };
-    return this.persist();
+    return this.persist(next);
   }
 
   toggleInstalledPlugin(
     packageName: string,
     enabled: boolean,
   ): Result<CliGlobalSettings, CliError> {
-    if (packageName === '@generic-cli/plugin-manager' && !enabled) {
-      return err(
-        CliError.validation(
-          'CANNOT_DISABLE_CORE_MANAGER',
-          'O plugin "@generic-cli/plugin-manager" não pode ser desativado.',
-        ),
-      );
-    }
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
 
     const exists = this.cliSettings.installedPlugins.some(
       (p) => p.packageName === packageName,
@@ -197,49 +278,112 @@ export class CliConfigStore {
       );
     }
 
-    this.cliSettings = {
+    const next: CliGlobalSettings = {
       ...this.cliSettings,
       installedPlugins: this.cliSettings.installedPlugins.map((p) =>
         p.packageName === packageName ? { ...p, enabled } : p,
       ),
     };
-    return this.persist();
+    return this.persist(next);
   }
 
-  recordPluginInstallation(entry: {
-    readonly packageName: string;
-    readonly trustTier: TrustTier;
-  }): Result<InstalledPluginConfigEntry, CliError> {
-    const newEntry: InstalledPluginConfigEntry = {
-      packageName: entry.packageName,
-      trustTier: entry.trustTier,
-      enabled: true,
-      installedAt: new Date().toISOString(),
-    };
+  /** Upserts the registry entry of an installed plugin (host-side operation). */
+  upsertInstalledPlugin(
+    entry: InstalledPluginConfigEntry,
+  ): Result<InstalledPluginConfigEntry, CliError> {
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
 
     const withoutExisting = this.cliSettings.installedPlugins.filter(
       (p) => p.packageName !== entry.packageName,
     );
-    this.cliSettings = {
+    const next: CliGlobalSettings = {
       ...this.cliSettings,
-      installedPlugins: [...withoutExisting, newEntry],
+      installedPlugins: [...withoutExisting, entry],
     };
-
-    const saved = this.persist();
+    const saved = this.persist(next);
     if (saved.isErr()) return err(saved.error);
-    return ok(newEntry);
+    return ok(entry);
+  }
+
+  removeInstalledPlugin(packageName: string): Result<void, CliError> {
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
+
+    const exists = this.cliSettings.installedPlugins.some(
+      (p) => p.packageName === packageName,
+    );
+    if (!exists) {
+      return err(
+        CliError.notFound(
+          'INSTALLED_PLUGIN_NOT_FOUND',
+          `Plugin "${packageName}" não consta na lista de plugins instalados.`,
+        ),
+      );
+    }
+
+    const next: CliGlobalSettings = {
+      ...this.cliSettings,
+      installedPlugins: this.cliSettings.installedPlugins.filter(
+        (p) => p.packageName !== packageName,
+      ),
+    };
+    const saved = this.persist(next);
+    return saved.isErr() ? err(saved.error) : ok(undefined);
+  }
+
+  setPluginPermissions(
+    packageName: string,
+    permissions: PluginPermissions,
+  ): Result<InstalledPluginConfigEntry, CliError> {
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
+
+    const existing = this.cliSettings.installedPlugins.find(
+      (p) => p.packageName === packageName,
+    );
+    if (!existing) {
+      return err(
+        CliError.notFound(
+          'INSTALLED_PLUGIN_NOT_FOUND',
+          `Plugin "${packageName}" não consta na lista de plugins instalados.`,
+        ),
+      );
+    }
+
+    const updated: InstalledPluginConfigEntry = {
+      ...existing,
+      permissions: {
+        auth: permissions.auth,
+        env: permissions.env ? [...permissions.env] : undefined,
+      },
+    };
+    const next: CliGlobalSettings = {
+      ...this.cliSettings,
+      installedPlugins: this.cliSettings.installedPlugins.map((p) =>
+        p.packageName === packageName ? updated : p,
+      ),
+    };
+    const saved = this.persist(next);
+    if (saved.isErr()) return err(saved.error);
+    return ok(updated);
   }
 
   resetCliSettings(): Result<CliGlobalSettings, CliError> {
-    this.cliSettings = createDefaultCliSettings();
-    return this.persist();
+    const writable = this.assertWritable();
+    if (writable.isErr()) return err(writable.error);
+    return this.persist(createDefaultCliSettings());
   }
 
-  isPluginEnabled(pluginId: string): boolean {
+  isPluginEnabled(packageName: string): boolean {
     const entry = this.cliSettings.installedPlugins.find(
-      (p) => p.packageName === pluginId,
+      (p) => p.packageName === packageName,
     );
     return entry ? entry.enabled : true;
+  }
+
+  getInstalledPluginEntry(packageName: string): InstalledPluginConfigEntry | undefined {
+    return this.cliSettings.installedPlugins.find((p) => p.packageName === packageName);
   }
 
   private validateThemeChoice(themeVal: string): Result<void, CliError> {
@@ -283,28 +427,40 @@ export class CliConfigStore {
     );
   }
 
-  private persist(): Result<CliGlobalSettings, CliError> {
+  /**
+   * Persists by editing the YAML document (comments + non-`cli` roots kept),
+   * atomically (tmp + rename, mode 0600). In-memory state changes only here,
+   * after the write succeeds.
+   */
+  private persist(next: CliGlobalSettings): Result<CliGlobalSettings, CliError> {
+    let doc: Document;
     try {
-      mkdirSync(dirname(this.configPath), { recursive: true });
-      mkdirSync(this.themesDir, { recursive: true });
-
-      const fullDocument: Record<string, unknown> = {
-        cli: this.cliSettings,
-        ...this.pluginRootSections,
-      };
-
-      const yamlText = `# Generic CLI User Configuration (~/.generic-cli/config.yaml)\n# Custom themes can be placed in ~/.generic-cli/themes/*.yaml\n${stringifyYaml(fullDocument)}`;
-      writeFileSync(this.configPath, yamlText, 'utf8');
-      return ok(this.cliSettings);
-    } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : String(cause);
-      return err(
-        CliError.internal(
-          'CONFIG_WRITE_FAILED',
-          `Falha ao salvar configuração em "${this.configPath}": ${msg}`,
-          { cause },
-        ),
-      );
+      if (existsSync(this.configPath)) {
+        doc = parseDocument(readFileSync(this.configPath, 'utf8'));
+        if (doc.toJS() === null || typeof doc.toJS() !== 'object') {
+          doc = parseDocument('');
+        }
+      } else {
+        doc = parseDocument('');
+      }
+    } catch {
+      doc = parseDocument('');
     }
+
+    doc.set('cli', next);
+
+    const header =
+      doc.commentBefore ??
+      '# Generic CLI User Configuration (~/.generic-cli/config.yaml)\n# Custom themes can be placed in ~/.generic-cli/themes/*.yaml\n';
+    if (!doc.commentBefore) {
+      doc.commentBefore = header;
+    }
+
+    const yamlText = `${doc.toString()}`;
+    const saved = atomicWriteYaml(this.configPath, yamlText);
+    if (saved.isErr()) return err(saved.error);
+
+    this.cliSettings = next;
+    return ok(next);
   }
 }

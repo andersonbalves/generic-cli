@@ -6,6 +6,8 @@ export interface CliPaths {
   readonly configPath: string;
   readonly themesDir: string;
   readonly outboxDir: string;
+  /** npm-managed plugin home (`~/.generic-cli/plugins/`), owned by the CLI. */
+  readonly pluginsDir: string;
 }
 
 export function resolveCliPaths(options?: {
@@ -24,5 +26,6 @@ export function resolveCliPaths(options?: {
     configPath: join(homeDir, 'config.yaml'),
     themesDir: join(homeDir, 'themes'),
     outboxDir: join(homeDir, 'outbox'),
+    pluginsDir: join(homeDir, 'plugins'),
   };
 }

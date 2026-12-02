@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@generic-cli/api": "workspace:^",
+    "@generic-cli/platform-api": "workspace:^",
     "yaml": "^2.7.0",
     "zod": "^4.0.0"
   },
